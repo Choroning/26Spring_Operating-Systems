@@ -2,12 +2,11 @@
 
 [Repository Guide](../../../README.md) | [English](Assignment.md) | [한국어](Assignment.ko.md)
 
-> **Last Updated:** 2026-11-16
+> **Last Updated:** 2026-11-24
 
 This is the fourth assignment of Operating Systems. It deals with fork-join parallelism and OpenMP among the implicit threading techniques of Week 5 (Thread and Concurrency 2). The distributed starter code `skeleton/mergesort.c` and `skeleton/matmul.c` is in this folder as distributed.
 
 - **Textbook reference:** Silberschatz Ch 4 (Sections 4.5-4.7)
-- **Deadline:** Before the next class
 - **Environment:** Linux or macOS with gcc (OpenMP requires `-fopenmp`)
 
 ---

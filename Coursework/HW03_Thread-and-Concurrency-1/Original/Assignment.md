@@ -2,12 +2,11 @@
 
 [Repository Guide](../../../README.md) | [English](Assignment.md) | [한국어](Assignment.ko.md)
 
-> **Last Updated:** 2026-11-16
+> **Last Updated:** 2026-11-24
 
 This is the third assignment of Operating Systems. It deals with Pthreads and data parallelism from Week 4 (Thread and Concurrency 1). The distributed starter code `skeleton/histogram.c` is in this folder as distributed.
 
 - **Textbook:** Silberschatz Ch 4 (Threads & Concurrency)
-- **Deadline:** Before the next class
 - **Environment:** Linux or macOS with gcc and pthreads
 
 ---

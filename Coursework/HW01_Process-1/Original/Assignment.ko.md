@@ -2,13 +2,12 @@
 
 [레포지토리 안내](../../../README.ko.md) | [English](Assignment.md) | [한국어](Assignment.ko.md)
 
-> **최종 수정일:** 2026-11-16
+> **최종 수정일:** 2026-11-24
 
 운영체제 1차 과제이다. 2주차(프로세스 1)의 프로세스 생성, 파이프, 입출력 리디렉션을 다룬다. 배포 파일인 시작 코드(`skeleton/`)와 자동 테스트 스크립트(`tests/`)는 이 폴더에 원본 그대로 있다.
 
 - **교재:** xv6 Ch 1 - Operating System Interfaces
-- **제출 기한:** 다음 수업 시작 전
-- **제출물:** 소스 코드 파일(`pingpong.c`, `minishell.c`)
+- **결과물:** 소스 코드 파일(`pingpong.c`, `minishell.c`)
 
 ---
 
@@ -316,9 +315,9 @@ minishell> exit
 
 <br>
 
-## 제출 방법
+## 결과물
 
-다음 파일을 제출한다.
+결과물은 다음 파일이다.
 1. `pingpong.c`: 완성한 pingpong 프로그램
 2. `minishell.c`: 완성한 minishell 프로그램
 

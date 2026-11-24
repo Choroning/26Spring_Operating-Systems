@@ -2,12 +2,11 @@
 
 [레포지토리 안내](../../../README.ko.md) | [English](Assignment.md) | [한국어](Assignment.ko.md)
 
-> **최종 수정일:** 2026-11-16
+> **최종 수정일:** 2026-11-24
 
 운영체제 3차 과제이다. 4주차(스레드와 동시성 1)의 Pthreads와 데이터 병렬성을 다룬다. 배포 파일인 시작 코드 `skeleton/histogram.c`는 이 폴더에 원본 그대로 있다.
 
 - **교재:** Silberschatz Ch 4 (Threads & Concurrency)
-- **제출 기한:** 다음 수업 전
 - **환경:** gcc와 pthreads를 쓸 수 있는 Linux 또는 macOS
 
 ---
@@ -151,7 +150,7 @@ Value 17: 100,198 occurrences
 
 <br>
 
-## 제출물
+## 결과물
 
 ```
 week04/3_assignment/

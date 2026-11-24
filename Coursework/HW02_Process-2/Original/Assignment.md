@@ -2,11 +2,10 @@
 
 [Repository Guide](../../../README.md) | [English](Assignment.md) | [한국어](Assignment.ko.md)
 
-> **Last Updated:** 2026-11-16
+> **Last Updated:** 2026-11-24
 
 This is the second assignment of Operating Systems. Building on the xv6 system call path followed in the Week 3 (Process 2) lab, it adds a new system call to xv6. The distributed files, the test program `trace_test.c` and the patch `trace.patch` containing TODO comments, are in this folder as distributed.
 
-- **Deadline:** Before the next class
 - **Based on:** MIT 6.1810 Lab: System Calls
 - **Difficulty:** Required (trace) + Bonus (sysinfo)
 - **Environment:** xv6-riscv (QEMU + RISC-V toolchain required, see the Week 2 setup guide `week02/2_lab/setup_xv6_env.md`)
@@ -330,19 +329,19 @@ $ trace_test
 
 <br>
 
-## Submission Method
+## Deliverables
 
-Submit using one of the following:
+The deliverable takes one of the following forms:
 
-**Method 1: patch file**
+**Form 1: Patch file**
 ```bash
 cd xv6-riscv
 git diff > trace.patch
 ```
 
-**Method 2: Modified files**
+**Form 2: Modified files**
 
-Submit the following files:
+The modified files are:
 - `kernel/syscall.h`
 - `kernel/syscall.c`
 - `kernel/sysproc.c`

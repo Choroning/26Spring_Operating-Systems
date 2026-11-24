@@ -2,12 +2,11 @@
 
 [레포지토리 안내](../../../README.ko.md) | [English](Assignment.md) | [한국어](Assignment.ko.md)
 
-> **최종 수정일:** 2026-11-16
+> **최종 수정일:** 2026-11-24
 
 운영체제 4차 과제이다. 5주차(스레드와 동시성 2)의 암묵적 스레딩 가운데 포크-조인 병렬성과 OpenMP를 다룬다. 배포 파일인 시작 코드 `skeleton/mergesort.c`와 `skeleton/matmul.c`는 이 폴더에 원본 그대로 있다.
 
 - **교재:** Silberschatz Ch 4 (4.5\~4.7절)
-- **제출 기한:** 다음 수업 전
 - **환경:** gcc를 쓸 수 있는 Linux 또는 macOS (OpenMP는 `-fopenmp` 필요)
 
 ---
@@ -220,7 +219,7 @@ Verified: CORRECT
 
 <br>
 
-## 제출물
+## 결과물
 
 ```
 week05/3_assignment/

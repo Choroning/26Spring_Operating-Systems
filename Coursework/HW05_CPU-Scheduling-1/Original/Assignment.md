@@ -2,11 +2,10 @@
 
 [Repository Guide](../../../README.md) | [English](Assignment.md) | [한국어](Assignment.ko.md)
 
-> **Last Updated:** 2026-11-16
+> **Last Updated:** 2026-11-24
 
 This is the fifth assignment of Operating Systems. Building on the scheduling algorithms of Week 6 (CPU Scheduling 1) and the xv6 scheduler analyzed in the lab, it changes the scheduler of xv6. The distributed test program `priority_test.c` is in this folder as distributed.
 
-- **Deadline:** Before the next class
 - **Based on:** Week 6 Theory (CPU Scheduling) + Lab (Context Switching in xv6)
 - **Difficulty:** ★★★☆☆
 - **Environment:** xv6-riscv (QEMU + RISC-V toolchain required, see the Week 2 setup guide `week02/2_lab/setup_xv6_env.md`)
@@ -356,19 +355,19 @@ All tests passed!
 
 <br>
 
-## Submission Method
+## Deliverables
 
-Submit using one of the following:
+The deliverable takes one of the following forms:
 
-**Method 1: patch file** (recommended)
+**Form 1: Patch file** (recommended)
 ```bash
 cd xv6-riscv
 git diff > priority.patch
 ```
 
-**Method 2: Modified files**
+**Form 2: Modified files**
 
-Submit the following files:
+The modified files are:
 - `kernel/proc.h`
 - `kernel/proc.c`
 - `kernel/syscall.h`

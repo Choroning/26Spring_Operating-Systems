@@ -2,13 +2,12 @@
 
 [Repository Guide](../../../README.md) | [English](Assignment.md) | [한국어](Assignment.ko.md)
 
-> **Last Updated:** 2026-11-16
+> **Last Updated:** 2026-11-24
 
 This is the first assignment of Operating Systems. It deals with process creation, pipes, and I/O redirection from Week 2 (Process 1). The distributed starter code (`skeleton/`) and automated test scripts (`tests/`) are in this folder as distributed.
 
 - **Textbook:** xv6 Ch 1 - Operating System Interfaces
-- **Deadline:** Before the start of the next class
-- **Submission:** Source code files (`pingpong.c`, `minishell.c`)
+- **Deliverables:** Source code files (`pingpong.c`, `minishell.c`)
 
 ---
 
@@ -316,9 +315,9 @@ minishell> exit
 
 <br>
 
-## Submission Method
+## Deliverables
 
-Submit the following files:
+The deliverables are the following files:
 1. `pingpong.c` - Completed pingpong program
 2. `minishell.c` - Completed minishell program
 
