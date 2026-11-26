@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Total-Review.md) | [한국어](Total-Review.ko.md)
 
-> **Last Updated:** 2026-11-18
+> **Last Updated:** 2026-11-27
 
 ---
 
@@ -522,21 +522,21 @@ A process is laid out in memory with the following structure.
 
 ```text
 [↑ High address]
-┌──────────────────────┐
-│   Stack              │ ← grows down (on function calls)
-│   [locals, args, return]│
-├──────────────────────┤
-│      ↕ (free space)  │
-├──────────────────────┤
-│   Heap               │ ← grows up (on malloc, new)
-│   [dynamic allocation]│
-├──────────────────────┤
-│   BSS                │ ← uninitialized globals (auto-initialized to 0)
-├──────────────────────┤
-│   Data               │ ← initialized globals
-├──────────────────────┤
-│   Text               │ ← executable code (read-only)
-└──────────────────────┘
+┌───────────────────────────┐
+│   Stack                   │ ← grows down (on function calls)
+│   [locals, args, return]  │
+├───────────────────────────┤
+│      ↕ (free space)       │
+├───────────────────────────┤
+│   Heap                    │ ← grows up (on malloc, new)
+│   [dynamic allocation]    │
+├───────────────────────────┤
+│   BSS                     │ ← uninitialized globals (auto-initialized to 0)
+├───────────────────────────┤
+│   Data                    │ ← initialized globals
+├───────────────────────────┤
+│   Text                    │ ← executable code (read-only)
+└───────────────────────────┘
 [↓ Low address]
 ```
 
@@ -794,14 +794,14 @@ In Linux, **systemd** (PID=1) is the **root parent** of all user processes. The 
 > **Definition:** **`fork()`** is a system call that creates a child process by completely duplicating the address space of the calling process.
 
 ```text
-┌──────────────────┐       ┌──────────────────┐       ┌──────────────────┐
-│  Parent (PID 1000)│ fork()│  Parent (PID 1000)│      │  Child (PID 1001)│
-│  Text            │  ───→  │  Text            │  +    │  Text            │
-│  Data: x=5       │        │  Data: x=5       │       │  Data: x=5       │
-│  Heap            │        │  Heap            │       │  Heap            │
-│  Stack           │        │  Stack           │       │  Stack           │
-└──────────────────┘       └──────────────────┘       └──────────────────┘
-                                                          ↑ complete copy
+┌────────────────────┐        ┌────────────────────┐        ┌────────────────────┐
+│  Parent (PID 1000) │ fork() │  Parent (PID 1000) │        │  Child (PID 1001)  │
+│  Text              │  ───→  │  Text              │  +     │  Text              │
+│  Data: x=5         │        │  Data: x=5         │        │  Data: x=5         │
+│  Heap              │        │  Heap              │        │  Heap              │
+│  Stack             │        │  Stack             │        │  Stack             │
+└────────────────────┘        └────────────────────┘        └────────────────────┘
+                                                                ↑ complete copy
 ```
 
 *Figure 9. Parent and child address spaces before and after fork()*
@@ -1709,7 +1709,7 @@ Multithreaded:
 ┌─────────────────────────────────┐
 │        Code + Data              │ ← shared
 ├─────────────────────────────────┤
-│ PC₀ Reg₀ Stk₀ │ PC₁ Reg₁ Stk₁ │ ...
+│ PC₀ Reg₀ Stk₀  │ PC₁ Reg₁ Stk₁  │ ...
 └─────────────────────────────────┘
     T0            T1
 ```
@@ -2011,7 +2011,7 @@ sum = 15
 #### 4.10.4 A Common Bug: Passing Arguments ⚠️
 
 ```c
-// ❌ Dangerous: every thread shares the same address &i
+// [X] Dangerous: every thread shares the same address &i
 for (int i = 0; i < 4; i++) {
     pthread_create(&t[i], NULL, f, &i);
 }
@@ -2020,7 +2020,7 @@ for (int i = 0; i < 4; i++) {
 **Problem**: Because `pthread_create` is asynchronous, `i` may already have changed by the time the thread reads `*(int*)arg` → race condition.
 
 ```c
-// ✅ Correct: separate storage for each thread
+// [O] Correct: separate storage for each thread
 int ids[4];
 for (int i = 0; i < 4; i++) {
     ids[i] = i;
@@ -2103,8 +2103,8 @@ new Thread(() -> { /* ... */ }).start();
 #### 4.12.2 start() vs run() ⚠️
 
 ```java
-task.run();   // ❌ runs in the same thread (no new thread is created!)
-task.start(); // ✅ creates a new thread and then runs run()
+task.run();   // [X] runs in the same thread (no new thread is created!)
+task.start(); // [O] creates a new thread and then runs run()
 ```
 
 #### 4.12.3 join()

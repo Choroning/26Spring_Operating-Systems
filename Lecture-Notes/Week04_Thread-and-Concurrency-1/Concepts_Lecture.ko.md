@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 4 (4.1-4.4)
 
@@ -570,18 +570,18 @@ OS 설계자가 자유롭게 구현 방식을 선택할 수 있다.
 #include <stdio.h>
 #include <stdlib.h>
 
-int sum;  /* 전역 변수: 스레드 간 공유 데이터 */
-void *runner(void *param);  /* 스레드가 실행할 함수 */
+int sum;  /* Global variable: shared data between threads */
+void *runner(void *param);  /* Function to be executed by the thread */
 
 int main(int argc, char *argv[])
 {
-    pthread_t tid;           /* 스레드 식별자 */
-    pthread_attr_t attr;     /* 스레드 속성 */
+    pthread_t tid;           /* Thread identifier */
+    pthread_attr_t attr;     /* Thread attributes */
 
-    pthread_attr_init(&attr);           /* 기본 속성 초기화 */
-    pthread_create(&tid, &attr,         /* 스레드 생성 */
+    pthread_attr_init(&attr);           /* Initialize default attributes */
+    pthread_create(&tid, &attr,         /* Create thread */
                    runner, argv[1]);
-    pthread_join(tid, NULL);            /* 스레드 완료 대기 */
+    pthread_join(tid, NULL);            /* Wait for thread completion */
 
     printf("sum = %d\n", sum);
 }
@@ -592,7 +592,7 @@ void *runner(void *param)
     sum = 0;
     for (i = 1; i <= upper; i++)
         sum += i;
-    pthread_exit(0);  /* 스레드 종료 */
+    pthread_exit(0);  /* Terminate thread */
 }
 ```
 
@@ -621,11 +621,11 @@ void *runner(void *param)
 
 pthread_t workers[NUM_THREADS];
 
-/* 스레드 생성 */
+/* Create threads */
 for (int i = 0; i < NUM_THREADS; i++)
     pthread_create(&workers[i], NULL, task_func, &args[i]);
 
-/* 모든 스레드 완료 대기 */
+/* Wait for all threads to complete */
 for (int i = 0; i < NUM_THREADS; i++)
     pthread_join(workers[i], NULL);
 ```
@@ -638,10 +638,10 @@ for (int i = 0; i < NUM_THREADS; i++)
 
 ```c
 int pthread_create(
-    pthread_t *thread,             /* 스레드 ID를 저장할 변수 */
-    const pthread_attr_t *attr,    /* 스레드 속성 (NULL = 기본값) */
-    void *(*start_routine)(void*), /* 스레드가 실행할 함수 */
-    void *arg                      /* 함수에 전달할 인자 */
+    pthread_t *thread,             /* Variable to store thread ID */
+    const pthread_attr_t *attr,    /* Thread attributes (NULL = defaults) */
+    void *(*start_routine)(void*), /* Function for the thread to execute */
+    void *arg                      /* Argument to pass to the function */
 );
 ```
 
@@ -668,7 +668,7 @@ Windows는 고유한 타입 별칭을 정의한다: `DWORD` (32비트 부호 없
 #include <windows.h>
 #include <stdio.h>
 
-DWORD Sum;  /* 공유 데이터 (부호 없는 32비트 정수) */
+DWORD Sum;  /* Shared data (unsigned 32-bit integer) */
 
 DWORD WINAPI Summation(LPVOID Param)
 {
@@ -685,12 +685,12 @@ int main(int argc, char *argv[])
     int Param = atoi(argv[1]);
 
     ThreadHandle = CreateThread(
-        NULL,        /* 기본 보안 속성 */
-        0,           /* 기본 스택 크기 */
-        Summation,   /* 스레드 함수 */
-        &Param,      /* 스레드 함수에 전달할 매개변수 */
-        0,           /* 기본 생성 플래그 */
-        &ThreadId);  /* 스레드 식별자 반환 */
+        NULL,        /* Default security attributes */
+        0,           /* Default stack size */
+        Summation,   /* Thread function */
+        &Param,      /* Parameter to pass to thread function */
+        0,           /* Default creation flags */
+        &ThreadId);  /* Returns thread identifier */
 
     WaitForSingleObject(ThreadHandle, INFINITE);
     CloseHandle(ThreadHandle);
@@ -714,7 +714,7 @@ int main(int argc, char *argv[])
 
 **WaitForMultipleObjects() 예시:**
 ```c
-/* 배열 내 N개 스레드 핸들이 모두 완료될 때까지 대기 */
+/* Wait until all N thread handles in the array have completed */
 WaitForMultipleObjects(N, THandles, TRUE, INFINITE);
 ```
 
@@ -752,9 +752,9 @@ class Task implements Runnable {
     }
 }
 
-// 스레드 생성 및 시작
+// Create and start a thread
 Thread worker = new Thread(new Task());
-worker.start();  // 새 스레드에서 run() 실행
+worker.start();  // Executes run() in a new thread
 ```
 
 `start()` 메서드의 역할:
@@ -773,7 +773,7 @@ worker.start();  // 새 스레드에서 run() 실행
 Runnable은 추상 메서드가 하나뿐인 **함수형 인터페이스**이다 → 람다 사용 가능
 
 ```java
-// 람다로 간결하게 표현
+// Concisely expressed with lambda
 Runnable task = () -> {
     System.out.println("I am a thread.");
 };
@@ -801,9 +801,9 @@ Thread worker = new Thread(new Task());
 worker.start();
 
 try {
-    worker.join();  // worker가 끝날 때까지 대기
+    worker.join();  // Wait until worker finishes
 } catch (InterruptedException ie) {
-    // 대기 중 인터럽트 처리
+    // Handle interrupt during wait
 }
 
 System.out.println("Worker finished!");
@@ -859,11 +859,11 @@ public interface Executor {
 
 전통적 방식과의 차이:
 ```java
-// 전통적: 스레드를 직접 생성
+// Traditional: Create thread directly
 Thread t = new Thread(new Task());
 t.start();
 
-// Executor 방식: 스레드 생성과 실행을 분리
+// Executor approach: Separate thread creation from execution
 Executor service = new SomeExecutor();
 service.execute(new Task());
 ```
@@ -885,14 +885,14 @@ service.execute(new Task());
 *표 11. `Executors` 클래스의 스레드 풀 팩토리 메서드*
 
 ```java
-// 고정 스레드 풀 예시
+// Fixed thread pool example
 ExecutorService pool = Executors.newFixedThreadPool(4);
 
 for (int i = 0; i < 100; i++) {
-    pool.execute(new Task());  // 100개 작업, 4개 스레드가 처리
+    pool.execute(new Task());  // 100 tasks, processed by 4 threads
 }
 
-pool.shutdown();  // 모든 작업 완료 후 풀 종료
+pool.shutdown();  // Shut down pool after all tasks complete
 ```
 
 스레드 풀을 사용하면 스레드 생성/소멸 비용을 줄이고 동시 스레드 수를 **제한** 할 수 있다.
@@ -1000,7 +1000,7 @@ public class ThreadPoolExample {
         for (int i = 0; i < numTasks; i++)
             pool.execute(new Task());
 
-        pool.shutdown();  // 새 작업 거부, 기존 작업 완료 후 종료
+        pool.shutdown();  // Reject new tasks, shut down after existing tasks complete
     }
 }
 ```
@@ -1009,15 +1009,15 @@ public class ThreadPoolExample {
 
 ```text
  ┌──────────────────────────────┐
- │       Java 애플리케이션         │
- │  (Thread, Executor, ...)     │
+ │      Java Application        │
+ │   (Thread, Executor, ...)    │
  ├──────────────────────────────┤
- │            JVM               │
- │  Java 스레드 API 구현           │
+ │             JVM              │
+ │     Java Thread API impl.    │
  ├──────────────────────────────┤
- │       호스트 운영체제            │
- │  Windows → Windows API       │
- │  Linux/macOS → Pthreads      │
+ │           Host OS            │
+ │    Windows → Windows API     │
+ │    Linux/macOS → Pthreads    │
  └──────────────────────────────┘
 ```
 
@@ -1099,18 +1099,18 @@ int main()
     pthread_t threads[NUM_THREADS];
     int thread_ids[NUM_THREADS];
 
-    /* 배열 초기화: array[i] = i + 1 */
+    /* Initialize array: array[i] = i + 1 */
     for (int i = 0; i < ARRAY_SIZE; i++)
         array[i] = i + 1;
 
-    /* 스레드 생성 */
+    /* Create threads */
     for (int i = 0; i < NUM_THREADS; i++) {
         thread_ids[i] = i;
         pthread_create(&threads[i], NULL,
                        sum_array, &thread_ids[i]);
     }
 
-    /* 모든 스레드 대기 및 결과 누적 */
+    /* Wait for all threads and accumulate results */
     int total = 0;
     for (int i = 0; i < NUM_THREADS; i++) {
         pthread_join(threads[i], NULL);
@@ -1118,7 +1118,7 @@ int main()
     }
 
     printf("Total sum = %d\n", total);
-    /* 기댓값: 1+2+...+1000 = 500500 */
+    /* Expected value: 1+2+...+1000 = 500500 */
     return 0;
 }
 ```
@@ -1149,7 +1149,7 @@ gcc -pthread lab_sum.c -o lab_sum
 ```c
 for (int i = 0; i < NUM_THREADS; i++) {
     pthread_create(&threads[i], NULL,
-                   sum_array, &i);  /* 위험! */
+                   sum_array, &i);  /* Dangerous! */
 }
 ```
 
@@ -1162,7 +1162,7 @@ for (int i = 0; i < NUM_THREADS; i++) {
 ```c
 int thread_ids[NUM_THREADS];
 for (int i = 0; i < NUM_THREADS; i++) {
-    thread_ids[i] = i;  /* 각 스레드별 별도 변수 */
+    thread_ids[i] = i;  /* Separate variable for each thread */
     pthread_create(&threads[i], NULL,
                    sum_array, &thread_ids[i]);
 }
@@ -1179,7 +1179,7 @@ for (int i = 0; i < NUM_THREADS; i++) {
 `partial_sum[id]` 대신 모든 스레드가 **단일 전역 변수**를 공유하면?
 
 ```c
-int global_sum = 0;  /* 모든 스레드가 공유 */
+int global_sum = 0;  /* Shared by all threads */
 
 void *sum_array_bad(void *arg) {
     int id    = *(int *)arg;
@@ -1187,7 +1187,7 @@ void *sum_array_bad(void *arg) {
     int end   = start + (ARRAY_SIZE / NUM_THREADS);
 
     for (int i = start; i < end; i++)
-        global_sum += array[i];  /* 경쟁 조건! */
+        global_sum += array[i];  /* Race condition! */
 
     pthread_exit(NULL);
 }

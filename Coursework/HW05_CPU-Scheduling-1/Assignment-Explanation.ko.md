@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Assignment-Explanation.md) | [한국어](Assignment-Explanation.ko.md)
 
-> **최종 수정일:** 2026-11-16
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 5 (5.1-5.3); xv6: a simple, Unix-like teaching operating system, Cox, Kaashoek, and Morris, Ch 7
 
@@ -48,16 +48,16 @@
 
 ```text
 Coursework/HW05_CPU-Scheduling-1/
-├── Assignment-Explanation.ko.md    # 과제 해설 (한국어, 이 문서)
-├── Assignment-Explanation.md       # 과제 해설 (영어)
-├── Code-Walkthrough.ko.md          # 코드 총정리 (한국어)
-├── Code-Walkthrough.md             # 코드 총정리 (영어)
+├── Assignment-Explanation.ko.md    # Assignment explanation (Korean)
+├── Assignment-Explanation.md       # Assignment explanation (English, this document)
+├── Code-Walkthrough.ko.md          # Code walkthrough (Korean)
+├── Code-Walkthrough.md             # Code walkthrough (English)
 ├── Original/
-│   ├── Assignment.ko.md            # 과제 안내문 (한국어)
-│   ├── Assignment.md               # 과제 안내문 (영어)
-│   └── priority_test.c             # 배포된 테스트 프로그램
+│   ├── Assignment.ko.md            # Assignment handout (Korean)
+│   ├── Assignment.md               # Assignment handout (English)
+│   └── priority_test.c             # Distributed test program
 └── Solution/
-    └── priority.patch              # 제출한 커널 패치
+    └── priority.patch              # Submitted kernel patch
 ```
 
 *그림 1. HW5 과제의 디렉토리 구성*
@@ -347,7 +347,7 @@ git submodule update --init Coursework/xv6-riscv
 cd Coursework/xv6-riscv
 git apply ../HW05_CPU-Scheduling-1/Solution/priority.patch
 make clean && make CPUS=1 qemu
-# xv6 셸에서
+# In the xv6 shell
 $ priority_test
 ```
 

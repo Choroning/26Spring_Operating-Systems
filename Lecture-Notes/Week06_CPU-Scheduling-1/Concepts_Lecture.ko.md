@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-18
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 5 (5.1-5.3)
 
@@ -104,16 +104,16 @@ CPU 스케줄링의 핵심 아이디어는 CPU를 항상 바쁘게 유지하여 
 - 마지막 CPU 버스트에서 프로세스는 **시스템 콜을 통해 종료를 요청**한다.
 
 ```c
-// 프로세스 실행 패턴 (의사코드)
+// Process execution pattern (pseudocode)
 while (process_not_terminated) {
-    // === CPU 버스트 ===
+    // === CPU Burst ===
     execute_instructions();   // load, store, add, ...
 
-    // === I/O 버스트 ===
-    request_io();             // 파일 읽기, 파일 쓰기, ...
-    wait_for_io_completion(); // 블로킹
+    // === I/O Burst ===
+    request_io();             // read from file, write to file, ...
+    wait_for_io_completion(); // blocking
 }
-terminate();                  // 마지막 CPU 버스트 후 종료
+terminate();                  // Terminates after the last CPU burst
 ```
 
 - 모든 프로세스가 이 패턴을 따르지만 **버스트 길이와 빈도**가 다르다.
@@ -254,13 +254,13 @@ CPU 스케줄링 결정이 필요한 **4가지 상황**은 다음과 같다.
 Linux에서는 다음 명령으로 문맥 교환 횟수를 확인할 수 있다.
 
 ```bash
-# 시스템 전체 문맥 교환 횟수 (1초 간격, 3회)
+# System-wide context switch count (1-second interval, 3 times)
 vmstat 1 3
 
-# 특정 프로세스의 문맥 교환 횟수
+# Context switch count for a specific process
 cat /proc/<PID>/status | grep ctxt
-# voluntary_ctxt_switches:    150   (자발적: I/O 대기 등)
-# nonvoluntary_ctxt_switches: 8     (비자발적: 타임 슬라이스 만료 등)
+# voluntary_ctxt_switches:    150   (voluntary: I/O wait, etc.)
+# nonvoluntary_ctxt_switches: 8     (involuntary: time slice expired, etc.)
 ```
 
 - **자발적 문맥 교환**은 프로세스가 지금 사용할 수 없는 자원을 기다리느라(I/O 대기 등) 스스로 CPU를 반환할 때 일어난다.
@@ -311,7 +311,7 @@ cat /proc/<PID>/status | grep ctxt
 - 준비 큐 대기, CPU 실행, I/O 대기 시간의 합과 같다.
 
 ```text
-반환 시간 = 완료 시각 - 도착 시각
+Turnaround Time = Completion Time - Arrival Time
 ```
 
 **대기 시간(Waiting Time)**
@@ -320,8 +320,8 @@ cat /proc/<PID>/status | grep ctxt
 - CPU 실행 시간과 I/O 시간은 알고리즘과 무관하다.
 
 ```text
-대기 시간 = 반환 시간 - 버스트 시간
-         (단일 버스트, I/O 없는 경우)
+Waiting Time = Turnaround Time - Burst Time
+             (for a single burst, with no I/O)
 ```
 
 > **핵심:** 대기 시간은 스케줄링 알고리즘의 효과만 분리해 보여 주므로, 알고리즘을 비교할 때 가장 많이 사용하는 지표이다. 반환 시간에는 어떤 알고리즘을 사용하든 같은 CPU 실행 시간과 I/O 시간이 포함된다. 대기 시간은 스케줄링 결정으로 생긴 지연*만*을 포착한다.
@@ -333,7 +333,7 @@ cat /proc/<PID>/status | grep ctxt
 - 대화형 시스템에서 가장 중요한 기준이다.
 
 ```text
-응답 시간 = 첫 실행 시각 - 도착 시각
+Response Time = First Run Time - Arrival Time
 ```
 
 반환 시간과 응답 시간을 비교하면 다음과 같다.
@@ -352,20 +352,20 @@ cat /proc/<PID>/status | grep ctxt
 ### 2.5 스케줄링 기준: 요약
 
 ```text
-+----------------------------------+
-|               최대화               |
-|  +------------+  +------------+  |
-|  |  CPU 이용률  |  |   처리량    |   |
-|  +------------+  +------------+  |
-+----------------------------------+
-|               최소화               |
-|  +------------+  +------------+  |
-|  |  반환 시간   |  |   대기 시간   |  |
-|  +------------+  +------------+  |
-|  +------------+                  |
-|  |  응답 시간   |                  |
-|  +------------+                  |
-+----------------------------------+
++------------------------------------------------+
+|                    Maximize                    |
+|  +-------------------+  +-------------------+  |
+|  | CPU Utilization   |  |    Throughput     |  |
+|  +-------------------+  +-------------------+  |
++------------------------------------------------+
+|                    Minimize                    |
+|  +-------------------+  +-------------------+  |
+|  |  Turnaround Time  |  |   Waiting Time    |  |
+|  +-------------------+  +-------------------+  |
+|  +-------------------+                         |
+|  |   Response Time   |                         |
+|  +-------------------+                         |
++------------------------------------------------+
 ```
 
 *그림 5. 최대화할 기준과 최소화할 기준*
@@ -414,7 +414,7 @@ graph LR
 스케줄링에서 **간트 차트(Gantt Chart)** 는 각 막대가 주어진 시간 간격 동안 어떤 프로세스가 CPU를 사용하는지 보여 주는 수평 막대 다이어그램이다. 하단의 숫자는 시각을 나타낸다.
 
 ```text
-간트 차트
+Gantt Chart:
 +-------------------------+----+----+
 |            P1           | P2 | P3 |
 +-------------------------+----+----+
@@ -437,7 +437,7 @@ graph LR
 같은 프로세스가 P2, P3, P1 순서로 도착하는 경우는 다음과 같다.
 
 ```text
-간트 차트:
+Gantt Chart:
 +----+----+-------------------------+
 | P2 | P3 |            P1           |
 +----+----+-------------------------+
@@ -463,16 +463,16 @@ graph LR
 **호위 효과(Convoy Effect)** 는 긴 CPU 버스트를 가진 단일 프로세스 뒤에 짧은 프로세스들이 줄을 서는 현상이다.
 
 ```text
-시나리오: 1개의 CPU 바운드 프로세스 + 여러 I/O 바운드 프로세스
+Scenario: 1 CPU-bound process + multiple I/O-bound processes
 
-시간 ->  ==========================================================>
+Time ->  ==========================================================>
 
-CPU:  [ CPU 바운드 (긴 버스트) ............][ I/O-1 ][ I/O-2 ][ I/O-3 ]
-I/O:  [    유휴 (I/O 장치가 놀고 있음)      ][  사용  ][  사용  ][  사용  ]
-                                       ^
-                                       |
-                               I/O 바운드 프로세스들이
-                               CPU 바운드 뒤에서 대기
+CPU:  [ CPU-bound (long burst) ..........][ I/O-1 ][ I/O-2 ][ I/O-3 ]
+I/O:  [  idle (I/O device sitting idle)  ][ busy  ][ busy  ][ busy  ]
+                                         ^
+                                         |
+                                I/O-bound processes
+                              waiting behind CPU-bound
 ```
 
 *그림 9. CPU 바운드 프로세스 하나가 I/O 바운드 프로세스들을 지연시키는 호위 효과*
@@ -520,15 +520,15 @@ SJF(Shortest-Job-First)는 **다음 CPU 버스트가 가장 짧은** 프로세�
 **SJF가 최적인 이유**
 
 ```text
-경우 1: 긴 것 먼저 (버스트: 10, 3)
+Case 1: Long first (burst: 10, 3)
 +-----------+----+
-|   P1(10)  | P2 |   P1 대기=0, P2 대기=10  -> 평균 = 5
+|   P1(10)  | P2 |   P1 wait=0, P2 wait=10  -> average = 5
 +-----------+----+
 0           10   13
 
-경우 2: 짧은 것 먼저 (버스트: 3, 10)  <- SJF
+Case 2: Short first (burst: 3, 10)  <- SJF
 +----+-----------+
-| P2 |   P1(10)  |   P2 대기=0, P1 대기=3   -> 평균 = 1.5
+| P2 |   P1(10)  |   P2 wait=0, P1 wait=3   -> average = 1.5
 +----+-----------+
 0    3           13
 ```
@@ -556,7 +556,7 @@ SJF(Shortest-Job-First)는 **다음 CPU 버스트가 가장 짧은** 프로세�
 *표 10. 비선점형 SJF 예제의 프로세스와 버스트 시간*
 
 ```text
-간트 차트 (SJF 순서: P4 -> P1 -> P3 -> P2):
+Gantt Chart (SJF order: P4 -> P1 -> P3 -> P2):
 +----+--------+----------+------------+
 | P4 |   P1   |    P3    |     P2     |
 +----+--------+----------+------------+
@@ -733,7 +733,7 @@ SRTF(Shortest-Remaining-Time-First)는 **SJF의 선점형 버전**이다.
 ### 5.3 SRTF: 간트 차트와 계산
 
 ```text
-간트 차트:
+Gantt Chart:
 +----+----------+------------+-----------------+--------------------+
 | P1 |    P2    |     P4     |       P1        |         P3         |
 +----+----------+------------+-----------------+--------------------+
@@ -752,8 +752,8 @@ SRTF(Shortest-Remaining-Time-First)는 **SJF의 선점형 버전**이다.
 *표 17. SRTF의 완료 시각, 반환 시간, 대기 시간*
 
 ```text
-평균 대기 시간    = (9 + 0 + 15 + 2) / 4 = 26/4 = 6.5 ms
-평균 반환 시간    = (17 + 4 + 24 + 7) / 4 = 52/4 = 13.0 ms
+Average Waiting Time    = (9 + 0 + 15 + 2) / 4 = 26/4 = 6.5 ms
+Average Turnaround Time = (17 + 4 + 24 + 7) / 4 = 52/4 = 13.0 ms
 ```
 
 ### 5.4 SJF vs SRTF: 동일 데이터 비교
@@ -761,7 +761,7 @@ SRTF(Shortest-Remaining-Time-First)는 **SJF의 선점형 버전**이다.
 같은 데이터(P1: 0, 8 / P2: 1, 4 / P3: 2, 9 / P4: 3, 5)를 비선점형 SJF로 스케줄링하면 다음과 같다.
 
 ```text
-비선점형 SJF:
+Nonpreemptive SJF:
 +------------------+----------+------------+--------------------+
 |        P1        |    P2    |     P4     |         P3         |
 +------------------+----------+------------+--------------------+
@@ -805,13 +805,13 @@ SRTF(Shortest-Remaining-Time-First)는 **SJF의 선점형 버전**이다.
 프로세스가 n개이고 타임 퀀텀이 q일 때 다음이 성립한다.
 
 ```text
-각 프로세스는 CPU 시간의 1/n을 받는다 (최대 q 단위의 청크로)
+Each process receives 1/n of the CPU time (in chunks of at most q)
 
-최대 대기 시간: (n - 1) * q
+Maximum wait time: (n - 1) * q
 
-예시: n = 5, q = 20ms
--> 각 프로세스가 100ms마다 최대 20ms의 CPU를 받음
--> 다시 CPU를 받기까지 최대 80ms 대기
+Example: n = 5, q = 20ms
+-> Each process gets up to 20ms of CPU every 100ms
+-> Waits at most 80ms before getting the CPU again
 ```
 
 - 어떤 프로세스도 **(n-1) * q** 이상 대기하지 않는다.
@@ -831,7 +831,7 @@ SRTF(Shortest-Remaining-Time-First)는 **SJF의 선점형 버전**이다.
 *표 19. q = 4ms인 RR 예제의 프로세스와 버스트 시간*
 
 ```text
-간트 차트:
+Gantt Chart:
 +------+----+----+------+------+------+------+------+
 |  P1  | P2 | P3 |  P1  |  P1  |  P1  |  P1  |  P1  |
 +------+----+----+------+------+------+------+------+
@@ -851,7 +851,7 @@ SRTF(Shortest-Remaining-Time-First)는 **SJF의 선점형 버전**이다.
 *표 20. q = 4ms인 RR의 실행 구간, 대기 시간, 반환 시간*
 
 ```text
-평균 대기 시간 = (6 + 4 + 7) / 3 = 17/3 = 5.67 ms
+Average Waiting Time = (6 + 4 + 7) / 3 = 17/3 = 5.67 ms
 ```
 
 - FCFS(P1, P2, P3 순서)의 평균 대기 시간은 **17 ms**이다.
@@ -862,14 +862,14 @@ SRTF(Shortest-Remaining-Time-First)는 **SJF의 선점형 버전**이다.
 **q가 매우 클 때**(모든 버스트보다 클 때)는 다음과 같다.
 
 ```text
-q = 100일 때 (모든 버스트 < 100):
+When q = 100 (all bursts < 100):
 +----------------------------+-----+-----+
 |            P1(24)          |P2(3)|P3(3)|
 +----------------------------+-----+-----+
 0                            24    27    30
 
--> FCFS와 완전히 동일하게 동작!
--> 선점이 절대 발생하지 않음
+-> Behaves identically to FCFS!
+-> Preemption never occurs
 ```
 
 *그림 16. q = 100인 RR의 간트 차트*
@@ -917,7 +917,7 @@ q = 3ms이고 모든 프로세스가 시각 0에 도착한다.
 *표 21. q = 3ms인 RR 상세 예제의 프로세스와 버스트 시간*
 
 ```text
-간트 차트 (q = 3):
+Gantt Chart (q = 3):
 +-----+-----+-----+-----+-----+-----+-----+----+
 | P1  | P2  | P3  | P4  | P1  | P2  | P4  | P1 |
 +-----+-----+-----+-----+-----+-----+-----+----+
@@ -941,8 +941,8 @@ q = 3ms이고 모든 프로세스가 시각 0에 도착한다.
 *표 22. q = 3인 RR의 완료 시각, 반환 시간, 대기 시간*
 
 ```text
-평균 대기 시간    = (14 + 12 + 6 + 14) / 4 = 46/4 = 11.5 ms
-평균 반환 시간    = (22 + 17 + 9 + 20) / 4 = 68/4 = 17.0 ms
+Average Waiting Time    = (14 + 12 + 6 + 14) / 4 = 46/4 = 11.5 ms
+Average Turnaround Time = (22 + 17 + 9 + 20) / 4 = 68/4 = 17.0 ms
 ```
 
 - RR은 SJF보다 평균 반환 시간이 길지만 **응답 시간은 우수**하다.
@@ -1002,11 +1002,11 @@ class Process:
         self.pid = pid
         self.arrival = arrival
         self.burst = burst
-        self.remaining = burst    # SRTF, RR에서 사용
+        self.remaining = burst    # Used in SRTF, RR
         self.completion = 0
         self.waiting = 0
         self.turnaround = 0
-        self.first_run = -1       # 응답 시간 계산용
+        self.first_run = -1       # For response time calculation
 
 def print_gantt(timeline):
     """timeline: [(pid, start, end), ...]"""
@@ -1016,7 +1016,7 @@ def print_gantt(timeline):
         width = max(len(f" P{pid} "), end - start)
         header += f" P{pid} ".center(width) + "|"
     print(header)
-    # 시간 표시
+    # Time display
     print("0", end="")
     for pid, start, end in timeline:
         print(f"{'':>{end - start + 2}}{end}", end="")
@@ -1027,15 +1027,15 @@ def print_gantt(timeline):
 
 ```python
 def fcfs(processes):
-    """선입선처리 스케줄링"""
-    # 도착 순서로 정렬
+    """First-Come, First-Served Scheduling"""
+    # Sort by arrival order
     procs = sorted(processes, key=lambda p: p.arrival)
     time = 0
     timeline = []
 
     for p in procs:
         if time < p.arrival:
-            time = p.arrival  # CPU 유휴
+            time = p.arrival  # CPU idle
 
         start = time
         time += p.burst
@@ -1046,18 +1046,18 @@ def fcfs(processes):
 
     return timeline
 
-# 테스트
+# Test
 procs = [Process(1,0,24), Process(2,0,3), Process(3,0,3)]
 fcfs(procs)
-# -> 평균 대기 시간 = 17.0
+# -> Average Waiting Time = 17.0
 ```
 
 ### 8.3 실습: SJF 구현 (비선점형)
 
 ```python
 def sjf(processes):
-    """최단 작업 우선 (비선점형)"""
-    procs = [p for p in processes]  # 복사
+    """Shortest-Job-First (Nonpreemptive)"""
+    procs = [p for p in processes]  # Copy
     n = len(procs)
     completed = 0
     time = 0
@@ -1065,7 +1065,7 @@ def sjf(processes):
     timeline = []
 
     while completed < n:
-        # 도착한 프로세스 중 가장 짧은 버스트 선택
+        # Select the arrived process with the shortest burst
         candidates = [(i, procs[i]) for i in range(n)
                       if not done[i] and procs[i].arrival <= time]
 
@@ -1092,17 +1092,17 @@ def sjf(processes):
 from collections import deque
 
 def round_robin(processes, quantum):
-    """라운드 로빈 스케줄링"""
+    """Round-Robin Scheduling"""
     procs = sorted(processes, key=lambda p: p.arrival)
     for p in procs:
         p.remaining = p.burst
 
-    queue = deque()  # deque = 양방향 큐; popleft()가 O(1)로 앞에서 제거하므로 FIFO 준비 큐에 효율적
+    queue = deque()  # deque = double-ended queue; popleft() removes from front in O(1), efficient for FIFO ready queue
     time = 0
     idx = 0
     timeline = []
 
-    # 시각 0에 도착하는 프로세스 추가
+    # Add processes arriving at time 0
     while idx < len(procs) and procs[idx].arrival <= time:
         queue.append(procs[idx])
         idx += 1
@@ -1114,13 +1114,13 @@ def round_robin(processes, quantum):
         time += run_time
         p.remaining -= run_time
 
-        # 이 구간 동안 도착한 프로세스 추가
+        # Add processes that arrived during this interval
         while idx < len(procs) and procs[idx].arrival <= time:
             queue.append(procs[idx])
             idx += 1
 
         if p.remaining > 0:
-            queue.append(p)  # 미완료 -> 뒤로 이동
+            queue.append(p)  # Not finished -> move to back
         else:
             p.completion = time
             p.turnaround = p.completion - p.arrival
@@ -1134,7 +1134,7 @@ def round_robin(processes, quantum):
 ### 8.5 실습: 테스트 및 결과 비교
 
 ```python
-# 테스트 데이터
+# Test data
 data = [(1, 0, 10), (2, 1, 5), (3, 2, 8), (4, 3, 6)]
 
 print("=== FCFS ===")

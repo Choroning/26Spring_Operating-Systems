@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lab.md) | [한국어](Concepts_Lab.ko.md)
 
-> **최종 수정일:** 2026-11-18
+> **최종 수정일:** 2026-11-27
 
 > **학습 목표:**
 > 1. 데드락의 네 가지 필요 조건이 실제 코드에서 각각 어떻게 성립하는지 찾아낼 수 있다
@@ -80,18 +80,18 @@ graph LR
 네 조건 중 하나라도 깨면 데드락을 예방할 수 있다. 이 실습은 순환 대기를 깨는 락 순서화(실습 2)와 점유 후 대기를 깨는 `trylock` 후퇴(실습 3)를 다룬다. 두 스레드가 락 두 개를 반대 순서로 얻으려 할 때의 상황은 다음과 같다.
 
 ```text
-스레드 1                     스레드 2
+Thread 1                     Thread 2
    |                            |
-   | lock(A) -- 성공            | lock(B) -- 성공
+   | lock(A) -- success         | lock(B) -- success
    |                            |
-   | lock(B) -- 대기...         | lock(A) -- 대기...
+   | lock(B) -- waiting...      | lock(A) -- waiting...
    |     ^                      |     ^
    |     |______________________|_____|
    |                            |
-   +-- 스레드 2가 B를           +-- 스레드 1이 A를
-       놓기를 기다림                놓기를 기다림
+   +-- Waiting for Thread 2     +-- Waiting for Thread 1
+       to release B                 to release A
 
-   ==> 어느 쪽도 진행할 수 없음 (데드락)
+   ==> No progress possible (Deadlock)
 ```
 
 *그림 2. 두 스레드가 서로의 락을 기다리는 데드락*
@@ -111,14 +111,14 @@ graph LR
 ```c
 #include <stdio.h>      /* printf(), perror() */
 #include <stdlib.h>     /* exit() */
-#include <pthread.h>    /* pthread_mutex_t, pthread_create(), pthread_join() 등 */
+#include <pthread.h>    /* pthread_mutex_t, pthread_create(), pthread_join(), etc. */
 #include <unistd.h>     /* usleep() */
 
-/* 두 뮤텍스의 정적 초기화 */
+/* Statically initialize two mutexes. */
 pthread_mutex_t mutex_A = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_B = PTHREAD_MUTEX_INITIALIZER;
 
-/* 스레드 1: A를 먼저, 그다음 B를 잠금 */
+/* Thread 1: lock A first, then B */
 void *thread1_func(void *arg)
 {
     (void)arg;
@@ -126,21 +126,21 @@ void *thread1_func(void *arg)
     pthread_mutex_lock(&mutex_A);
     printf("[Thread 1] mutex_A locked successfully!\n");
 
-    /* 100ms 대기, 스레드 2가 mutex_B를 먼저 잠글 시간 확보 */
+    /* Wait 100ms to give Thread 2 time to lock mutex_B first */
     printf("[Thread 1] Waiting 0.1s (to let the other thread grab mutex_B)...\n");
     usleep(100000);
 
-    /* 스레드 2가 mutex_B를 쥔 채 mutex_A를 기다리므로 여기서 영원히 멈춤 */
+    /* Thread 2 holds mutex_B and waits for mutex_A, so this blocks forever */
     printf("[Thread 1] Attempting to lock mutex_B... (may hang here)\n");
     pthread_mutex_lock(&mutex_B);
-    printf("[Thread 1] mutex_B locked successfully!\n");  /* 출력되지 않음 */
+    printf("[Thread 1] mutex_B locked successfully!\n");  /* never printed */
 
     pthread_mutex_unlock(&mutex_B);
     pthread_mutex_unlock(&mutex_A);
     return NULL;
 }
 
-/* 스레드 2: B를 먼저, 그다음 A를 잠근다 (스레드 1과 반대 순서) */
+/* Thread 2: lock B first, then A (opposite of Thread 1) */
 void *thread2_func(void *arg)
 {
     (void)arg;
@@ -153,7 +153,7 @@ void *thread2_func(void *arg)
 
     printf("[Thread 2] Attempting to lock mutex_A... (may hang here)\n");
     pthread_mutex_lock(&mutex_A);
-    printf("[Thread 2] mutex_A locked successfully!\n");  /* 출력되지 않음 */
+    printf("[Thread 2] mutex_A locked successfully!\n");  /* never printed */
 
     pthread_mutex_unlock(&mutex_A);
     pthread_mutex_unlock(&mutex_B);
@@ -164,7 +164,7 @@ int main(void)
 {
     pthread_t t1, t2;
 
-    /* (안내 문구 출력 생략) */
+    /* (banner output omitted) */
     if (pthread_create(&t1, NULL, thread1_func, NULL) != 0) {
         perror("pthread_create (t1)");
         exit(1);
@@ -174,7 +174,7 @@ int main(void)
         exit(1);
     }
 
-    /* 데드락이 생기면 두 스레드가 끝나지 않으므로 메인 스레드도 여기서 영원히 대기 */
+    /* On deadlock neither thread ends, so the main thread also waits here forever */
     pthread_join(t1, NULL);
     pthread_join(t2, NULL);
 
@@ -280,27 +280,27 @@ graph TD
 `lab2_deadlock_fix_ordering.c`는 스레드 2의 락 순서만 바꾸고, 두 스레드가 각각 임계 구역에 다섯 번 들어가게 한다.
 
 ```c
-/* [수정 전: 데드락 발생] */
-pthread_mutex_lock(&mutex_B);  // B 먼저
-pthread_mutex_lock(&mutex_A);  // A 나중
+/* [Before fix: deadlock occurs] */
+pthread_mutex_lock(&mutex_B);  // B first
+pthread_mutex_lock(&mutex_A);  // A second
 
-/* [수정 후: 락 순서화 적용] */
-pthread_mutex_lock(&mutex_A);  // A 먼저 (순서 통일)
-pthread_mutex_lock(&mutex_B);  // B 나중
+/* [After fix: lock ordering applied] */
+pthread_mutex_lock(&mutex_A);  // A first (unified order)
+pthread_mutex_lock(&mutex_B);  // B second
 ```
 
 두 스레드의 반복문 본문은 같은 형태이다.
 
 ```c
 for (int i = 0; i < 5; i++) {
-    pthread_mutex_lock(&mutex_A);   /* 순서 규칙의 첫 번째 락 */
-    usleep(10000);                  /* 10ms: 경쟁을 유도 */
-    pthread_mutex_lock(&mutex_B);   /* 순서 규칙의 두 번째 락 */
+    pthread_mutex_lock(&mutex_A);   /* first lock in the ordering rule */
+    usleep(10000);                  /* 10ms: induce contention */
+    pthread_mutex_lock(&mutex_B);   /* second lock in the ordering rule */
 
-    /* 임계 구역: A와 B를 모두 쥔 채 작업 */
+    /* Critical section: work while holding both A and B */
     usleep(5000);
 
-    /* 얻은 순서의 반대(B, A)로 해제 */
+    /* Release in reverse order of acquisition (B, A) */
     pthread_mutex_unlock(&mutex_B);
     pthread_mutex_unlock(&mutex_A);
 }
@@ -393,24 +393,24 @@ graph TD
 void *thread1_func(void *arg)
 {
     (void)arg;
-    int success = 0;   /* 두 락을 모두 얻었는지 */
-    int attempts = 0;  /* 시도 횟수 */
+    int success = 0;   /* Whether both locks were acquired */
+    int attempts = 0;  /* Attempt counter */
 
     while (!success) {
         attempts++;
-        pthread_mutex_lock(&mutex_A);          /* 첫 번째 락: 블록하는 lock */
-        usleep(10000);                         /* 10ms: 경쟁을 유도 */
+        pthread_mutex_lock(&mutex_A);          /* first lock: blocking lock */
+        usleep(10000);                         /* 10ms: induce contention */
 
         if (pthread_mutex_trylock(&mutex_B) == 0) {
-            /* 성공: 두 락을 모두 쥔 상태 */
+            /* Success: both locks are held */
             success = 1;
-            usleep(5000);                      /* 임계 구역 작업 */
+            usleep(5000);                      /* critical-section work */
             pthread_mutex_unlock(&mutex_B);
             pthread_mutex_unlock(&mutex_A);
         } else {
-            /* 실패: 후퇴, 쥐고 있던 mutex_A를 즉시 해제 */
+            /* Failure: back off, releasing the held mutex_A at once */
             pthread_mutex_unlock(&mutex_A);
-            usleep((unsigned)(rand() % 50000));  /* 0~50ms 무작위 대기 */
+            usleep((unsigned)(rand() % 50000));  /* random wait 0~50ms */
         }
     }
     printf("[Thread 1] Done (total %d attempts)\n\n", attempts);
@@ -494,10 +494,10 @@ Both threads terminated normally! No deadlock occurred.
 `kernel/proc.c`는 `wait_lock`의 선언 위에 규칙을 적어 둔다.
 
 ```c
-// wait()하는 부모를 깨우는 신호를
-// 잃지 않도록 도움, p->parent를 쓸 때
-// 메모리 모델을 지키도록 도움,
-// 어떤 p->lock보다도 먼저 획득해야 함
+// helps ensure that wakeups of wait()ing
+// parents are not lost. helps obey the
+// memory model when using p->parent.
+// must be acquired before any p->lock.
 struct spinlock wait_lock;
 ```
 
@@ -508,24 +508,24 @@ void
 kexit(int status)
 {
   struct proc *p = myproc();
-  // ... 열린 파일을 닫고 현재 디렉토리를 놓는다 ...
+  // ... close open files and release the current directory ...
 
-  acquire(&wait_lock);       // (1) wait_lock 먼저
+  acquire(&wait_lock);       // (1) wait_lock first
 
-  // 자식들을 init에게 넘김
+  // Give any children to init.
   reparent(p);
 
-  // 부모가 wait()에서 잠들어 있을 수 있음
+  // Parent might be sleeping in wait().
   wakeup(p->parent);
 
-  acquire(&p->lock);         // (2) 그다음 p->lock
+  acquire(&p->lock);         // (2) then p->lock
 
   p->xstate = status;
   p->state = ZOMBIE;
 
   release(&wait_lock);
 
-  // 스케줄러로 넘어가며 돌아오지 않음
+  // Jump into the scheduler, never to return.
   sched();
   panic("zombie exit");
 }
@@ -541,16 +541,16 @@ kwait(uint64 addr)
   int havekids, pid;
   struct proc *p = myproc();
 
-  acquire(&wait_lock);              // (1) wait_lock 먼저
+  acquire(&wait_lock);              // (1) wait_lock first
 
   for(;;){
     havekids = 0;
     for(pp = proc; pp < &proc[NPROC]; pp++){
       if(pp->parent == p){
-        acquire(&pp->lock);         // (2) 자식의 p->lock 나중
+        acquire(&pp->lock);         // (2) child's p->lock second
         havekids = 1;
         if(pp->state == ZOMBIE){
-          // ... 종료 상태를 복사하고 freeproc(pp) ...
+          // ... copy the exit status and freeproc(pp) ...
           release(&pp->lock);
           release(&wait_lock);
           return pid;
@@ -623,7 +623,7 @@ kkill(int pid)
     if(p->pid == pid){
       p->killed = 1;
       if(p->state == SLEEPING){
-        // sleep()에서 프로세스를 깨움
+        // Wake process from sleep().
         p->state = RUNNABLE;
       }
       release(&p->lock);
@@ -645,14 +645,14 @@ usertrap(void)
 {
   ...
   if(r_scause() == 8){
-    // 시스템 콜
-    if(killed(p))        // 시스템 콜을 처리하기 전에 검사
+    // system call
+    if(killed(p))        // check before handling the system call
       kexit(-1);
     ...
     syscall();
   } ...
 
-  if(killed(p))          // 사용자 공간으로 돌아가기 전에 검사
+  if(killed(p))          // check before returning to user space
     kexit(-1);
   ...
 }
@@ -663,7 +663,7 @@ usertrap(void)
 ```c
 while(pi->nread == pi->nwrite && pi->writeopen){
   if(killed(pr)){
-    release(&pi->lock);    // 파이프 락을 놓고 반환
+    release(&pi->lock);    // release the pipe lock and return
     return -1;
   }
   sleep(&pi->nread, &pi->lock);
@@ -678,24 +678,24 @@ while(pi->nread == pi->nwrite && pi->writeopen){
 void
 acquire(struct spinlock *lk)
 {
-  push_off(); // 데드락을 피하려고 인터럽트를 끔
+  push_off(); // disable interrupts to avoid deadlock.
   if(holding(lk))
     panic("acquire");
 
-  // RISC-V에서 sync_lock_test_and_set은 원자적 교환으로 변환:
+  // On RISC-V, sync_lock_test_and_set turns into an atomic swap:
   //   a5 = 1
   //   s1 = &lk->locked
   //   amoswap.w.aq a5, a5, (s1)
   while(__sync_lock_test_and_set(&lk->locked, 1) != 0)
     ;
 
-  // 컴파일러와 프로세서가 이 지점 너머로 load와 store를
-  // 옮기지 못하게 막아, 임계 구역의 메모리 참조가
-  // 반드시 락을 얻은 뒤에 일어나도록 보장,
-  // RISC-V에서는 fence 명령어로 변환
+  // Tell the C compiler and the processor to not move loads or stores
+  // past this point, to ensure that the critical section's memory
+  // references happen strictly after the lock is acquired.
+  // On RISC-V, this emits a fence instruction.
   __sync_synchronize();
 
-  // holding()과 디버깅을 위해 락을 얻은 CPU를 기록
+  // Record info about lock acquisition for holding() and debugging.
   lk->cpu = mycpu();
 }
 ```

@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 9
 
@@ -97,12 +97,12 @@ CPU가 직접 접근할 수 있는 저장소는 레지스터와 주 메모리 �
    +-----------+
    | Register  |   <- ~1 cycle
    +-----------+
-   |   Cache   |   <- 몇 cycle (ISA에 투명)
+   |   Cache   |   <- a few cycles (transparent to ISA)
    +-----------+
-   |   Main    |   <- 수십~수백 cycle
+   |   Main    |   <- 10s-100s of cycles
    |  Memory   |
    +-----------+
-   |   Disk    |   <- 수백만 cycle, 직접 접근 불가
+   |   Disk    |   <- millions of cycles, NOT directly addressable
    +-----------+
 ```
 
@@ -211,10 +211,10 @@ flowchart LR
 **동적 적재**는 루틴을 **호출될 때만** 메모리에 적재하는 방식이다. 메인 프로그램은 메모리에 있고, 드물게 쓰이는 루틴(예: 잘 일어나지 않는 오류의 처리기)은 필요할 때까지 디스크에 머무른다.
 
 ```text
-  메인 프로그램 (메모리)
-   ├── routine_A()        이미 적재
-   ├── routine_B()        호출 시 적재
-   └── error_handler()    에러 발생 시에만 적재  (디스크)
+  Main Program (in memory)
+   ├── routine_A()        loaded
+   ├── routine_B()        loaded on call
+   └── error_handler()    loaded only on error  (on disk)
 ```
 
 *그림 8. 동적 적재에서 루틴별 적재 시점*
@@ -251,11 +251,11 @@ flowchart LR
   | | libc copy 2 | |               +-----------------+
   | +-------------+ |                        |
   +-----------------+               +-----------------+
-                                    | libc (1 copy)   | <- 공유
+                                    | libc (1 copy)   | <- shared
                                     +-----------------+
 
-  libc 2MB × 40 프로세스           libc 2MB × 1 사본
-  = 80MB 메모리                    = 2MB 메모리
+  libc 2MB × 40 processes           libc 2MB × 1 copy
+  = 80MB memory                     = 2MB memory
 ```
 
 *그림 9. 정적 연결과 동적 연결의 libc 사본 수와 메모리 사용량*
@@ -269,16 +269,16 @@ flowchart LR
 - 변환은 `s`로 세그먼트 테이블을 인덱싱하고, `d < limit`을 검사한 뒤(위반 시 트랩) 물리 주소 `base + d`를 만든다.
 
 ```text
-논리 주소: (s, d)
+Logical address: (s, d)
 
-   세그먼트 테이블
+   segment table
    s | base    | limit
    --+---------+-------
-   0 | 1400    | 1000     코드
-   1 |  500    |  400     데이터
-   2 | 4300    | 1100     스택
+   0 | 1400    | 1000     code
+   1 |  500    |  400     data
+   2 | 4300    | 1100     stack
 
-  변환 (2, 53):  53 < 1100 OK  ->  4300 + 53 = 4353
+  translate (2, 53):  53 < 1100 OK  ->  4300 + 53 = 4353
 ```
 
 *그림 10. 세그먼트 테이블과 논리 주소 (2, 53)의 변환*
@@ -335,29 +335,29 @@ flowchart LR
 각 줄은 선택된 홀과 그 홀이 남기는 잔여(괄호 안)를 보여 준다.
 
 ```text
-First-fit (충분히 큰 첫 홀 사용):
-  P1(115) -> 300  홀      (185 남음)
-  P2(500) -> 600  홀      (100 남음)
-  P3(358) -> 750  홀      (392 남음)
-  P4(200) -> 350  홀      (150 남음)
-  P5(375) -> 392  잔여 홀  (17 남음)
-  => 5개 요청 모두 성공.
+First-fit (use the first hole large enough):
+  P1(115) -> 300  hole  (185 left)
+  P2(500) -> 600  hole  (100 left)
+  P3(358) -> 750  hole  (392 left)
+  P4(200) -> 350  hole  (150 left)
+  P5(375) -> 392  leftover hole  (17 left)
+  => ALL 5 requests succeed.
 
-Best-fit (들어맞는 가장 작은 홀 사용):
-  P1(115) -> 125  홀      (10 남음)
-  P2(500) -> 600  홀      (100 남음)
-  P3(358) -> 750  홀      (392 남음)
-  P4(200) -> 200  홀      (0 남음, 정확히 일치)
-  P5(375) -> 392  잔여 홀  (17 남음)
-  => 5개 요청 모두 성공.
+Best-fit (use the smallest hole that fits):
+  P1(115) -> 125  hole  (10 left)
+  P2(500) -> 600  hole  (100 left)
+  P3(358) -> 750  hole  (392 left)
+  P4(200) -> 200  hole  (0 left, exact fit)
+  P5(375) -> 392  leftover hole  (17 left)
+  => ALL 5 requests succeed.
 
-Worst-fit (가장 큰 홀 사용):
-  P1(115) -> 750  홀      (635 남음)
-  P2(500) -> 635  잔여 홀  (135 남음)
-  P3(358) -> 600  홀      (242 남음)
-  P4(200) -> 350  홀      (150 남음)
-  P5(375) -> 실패
-            (남은 홀: 300, 242, 150, 200, 135, 125, 최대 300 < 375)
+Worst-fit (use the largest hole):
+  P1(115) -> 750  hole  (635 left)
+  P2(500) -> 635  leftover hole  (135 left)
+  P3(358) -> 600  hole  (242 left)
+  P4(200) -> 350  hole  (150 left)
+  P5(375) -> FAILS
+            (remaining holes: 300, 242, 150, 200, 135, 125, largest is 300 < 375)
 ```
 
 요점은 정확한 수치가 아니라 **할당 전략에 따라 어떤 요청이 성공하는지가 의미 있게 달라진다**는 것이다. Worst-fit은 항상 *가장 큰* 홀을 깎아 쓰므로 **큰 홀을 일찍 잘게 부순다.** 750KB 홀과 600KB 홀을 작거나 중간 크기인 요청에 써 버린 뒤에는 마지막 375KB 요청을 담을 만큼 큰 홀이 남지 않아, 총 가용 메모리는 충분한데도 **P5가 실패한다**(외부 단편화). First-fit과 Best-fit은 충분히 큰 홀을 남겨 다섯 요청을 모두 완료한다.
@@ -370,17 +370,17 @@ Worst-fit (가장 큰 홀 사용):
 - **내부 단편화:** 시스템이 고정 *단위*로 할당할 때 요청이 단위보다 작으면, 할당 영역 *내부*에 남는 공간이 낭비된다.
 
 ```text
-외부 단편화                         내부 단편화
+External Fragmentation             Internal Fragmentation
 +--------+                         +---------+
-|  P1    |                         |Allocated|  <- 요청: 3.5KB
+|  P1    |                         |Allocated|  <- Request: 3.5KB
 +--------+                         | (3.5KB) |
 |  hole  | 50KB                    |---------|
-+--------+                         |  낭비   |  <- 0.5KB
++--------+                         | Wasted  |  <- 0.5KB
 |  P2    |                         | (0.5KB) |
-+--------+                         +---------+  <- 할당 단위: 4KB
++--------+                         +---------+  <- Allocation unit: 4KB
 |  hole  | 30KB
 +--------+
-|  P3    |  요청: 70KB  총 free: 80KB  최대 연속: 50KB → 실패
+|  P3    |  Request: 70KB  Total free: 80KB  Largest contiguous: 50KB → fails
 ```
 
 *그림 13. 외부 단편화와 내부 단편화*
@@ -398,10 +398,10 @@ Before                  After
 +--------+              +--------+
 |  hole  |              |  P2    |
 +--------+              +--------+
-|  P2    |  -- 이동 -> |  P3    |
+|  P2    |  -- shift -> |  P3    |
 +--------+              +--------+
 |  hole  |              |        |
-+--------+              |  hole  |  <- 하나의 큰 연속 블록
++--------+              |  hole  |  <- one big contiguous block
 |  P3    |              |        |
 +--------+              +--------+
 ```
@@ -446,10 +446,10 @@ Logical Address (m bits)
 |    (m-n bits)     |    (n bits)      |
 +-------------------+------------------+
 
-변환
-1. p를 페이지 테이블의 인덱스로 사용.
-2. PT[p]에서 프레임 번호 f 읽기.
-3. 물리 주소 = (f << n) | d.
+Translation
+1. Index the page table with p.
+2. Read the frame number f from PT[p].
+3. Physical address = (f << n) | d.
 
 Physical Address
 +-------------------+------------------+
@@ -560,8 +560,8 @@ TLB가 가득 차면 항목을 내보낸다(LRU, round-robin, random). 일부 �
 +------+-----+-----+
 | ASID |  p  |  f  |
 +------+-----+-----+
-|  P1  |  3  |  7  |   프로세스 1의 페이지 3 -> 프레임 7
-|  P2  |  3  | 12  |   프로세스 2의 페이지 3 -> 프레임 12
+|  P1  |  3  |  7  |   Process 1's page 3 -> frame 7
+|  P2  |  3  | 12  |   Process 2's page 3 -> frame 12
 +------+-----+-----+
 ```
 
@@ -589,9 +589,9 @@ EAT = α · (T + M) + (1 − α) · (T + 2M)
 **수치 예** (M = 100 ns, T = 10 ns):
 
 ```text
-α = 0.80:  EAT = 0.80·110 + 0.20·210 = 88 + 42  = 130 ns  (raw 대비 30% 저하)
-α = 0.98:  EAT = 0.98·110 + 0.02·210 = 107.8 + 4.2 = 112 ns  (~ 2% 저하)
-α = 0.99:  EAT = 0.99·110 + 0.01·210 = 108.9 + 2.1 = 111 ns  (~ 1% 저하)
+α = 0.80:  EAT = 0.80·110 + 0.20·210 = 88 + 42  = 130 ns  (30% slowdown vs. raw)
+α = 0.98:  EAT = 0.98·110 + 0.02·210 = 107.8 + 4.2 = 112 ns  (~ 2% slowdown)
+α = 0.99:  EAT = 0.99·110 + 0.01·210 = 108.9 + 2.1 = 111 ns  (~ 1% slowdown)
 ```
 
 > **참고:** 위 괄호 안의 저하율은 기준이 서로 다르다. α = 0.80 줄은 순수(raw) 메모리 접근 시간 100 ns를 기준으로 한 값이고, 나머지 두 줄은 TLB 히트 시의 접근 시간 T + M = 110 ns를 기준으로 한 값이다. 순수 메모리 접근 시간 100 ns를 기준으로 하면 α = 0.98은 12%, α = 0.99는 11% 저하이다. TLB 조회가 파이프라인에 통합되어 T를 무시할 수 있으면 EAT는 $\alpha M + (1 - \alpha) \times 2M$이 된다.
@@ -634,9 +634,9 @@ EAT = α · (T + M) + (1 − α) · (T + 2M)
 *그림 24. 페이징 환경에서의 표준 C 라이브러리 공유*
 
 ```text
-예: libc text 2MB를 쓰는 40명 사용자의 텍스트 에디터
-  공유 안 함: 40 × 2MB = 80MB
-  공유:      1 × 2MB =  2MB + 40 × (개인 데이터)
+Example: 40 users on a text editor (libc text 2MB)
+  Without sharing:  40 × 2MB = 80MB
+  With sharing:      1 × 2MB =  2MB + 40 × (private data)
 ```
 
 일반적인 공유 대상은 다음과 같다.
@@ -658,13 +658,13 @@ OS는 보호 비트로 읽기 전용 속성을 *강제*한다. 각 프로세스�
 가상 페이지마다 항목이 하나씩 있는 평탄한 페이지 테이블은 작은 주소 공간에서는 괜찮지만 빠르게 커진다.
 
 ```text
-32-bit 주소, 4 KB (= 2^12) 페이지:
-  항목 = 2^32 / 2^12 = 2^20 ≈ 1,048,576
-  항목당 4 bytes → 페이지 테이블 = 프로세스당 4 MB
+32-bit address, 4 KB (= 2^12) page:
+  entries = 2^32 / 2^12 = 2^20 ≈ 1,048,576
+  4 bytes per entry → page table = 4 MB per process
 
-64-bit 주소, 4 KB 페이지:
-  항목 = 2^64 / 2^12 = 2^52 ≈ 4·10^15
-  항목당 8 bytes → 페이지 테이블 ≈ 32 PB (!)
+64-bit address, 4 KB page:
+  entries = 2^64 / 2^12 = 2^52 ≈ 4·10^15
+  8 bytes per entry → page table ≈ 32 PB (!)
 ```
 
 한 프로세스의 페이지 테이블을 위해 연속된 물리 메모리 4 MB를 찾기도 어렵고, 32 PB는 말할 것도 없다. 고전적인 해결책은 세 가지이다.
@@ -678,15 +678,15 @@ OS는 보호 비트로 읽기 전용 속성을 *강제*한다. 각 프로세스�
 페이지 테이블 자체를 페이징한다.
 
 ```text
-Logical address (32-bit, 4KB 페이지, 2단계):
+Logical address (32-bit, 4KB pages, two-level):
 +----------+----------+----------+
 |   p1     |   p2     |    d     |
 | 10 bits  | 10 bits  |  12 bits |
 +----------+----------+----------+
 
-  p1  →  외부 페이지 테이블 (1024 항목)
-  p2  →  내부 페이지 테이블 (1024 항목)
-  d   →  페이지 오프셋
+  p1  →  outer page table (1024 entries)
+  p2  →  inner page table (1024 entries)
+  d   →  page offset
 ```
 
 *그림 25. 32비트 2단계 페이징의 논리 주소 구성*
@@ -711,7 +711,7 @@ Logical address (32-bit, 4KB 페이지, 2단계):
 |  42-bit  |  10-bit  |  12-bit  |
 +----------+----------+----------+
 
-외부 테이블 = 2^42 항목 = 2^44 bytes = 16 TB  → 여전히 불가능
+outer table = 2^42 entries = 2^44 bytes = 16 TB  → still impossible
 ```
 
 *그림 28. 64비트 주소에 2단계 페이징을 적용한 주소 구성*
@@ -719,13 +719,13 @@ Logical address (32-bit, 4KB 페이지, 2단계):
 단계를 더 추가하면 도움이 되지만 금방 비현실적이 된다.
 
 ```text
-3단계 (4KB 페이지): 두 내부 단계를 페이지 크기로 유지
-  (각 10비트 = 1024 항목), 외부 단계에는
-  52 - 10 - 10 = 32비트가 남음:
-    외부 테이블 = 2^32 항목 x 4 B = 2^34 bytes = 16 GB  → 여전히 큼
-더 밀어붙이면: 외부 테이블이 감당 가능한 크기로 줄기까지
-  약 6~7단계 필요 → 단계마다 메모리 접근 1회씩 드는
-  참조당 워크 비용이 급증.
+Three-level (4KB pages): keep the two inner levels page-sized
+  (10 bits = 1024 entries each), leaving the outer level
+  52 - 10 - 10 = 32 bits:
+    outer table = 2^32 entries x 4 B = 2^34 bytes = 16 GB  → still too large
+Pushing further: ~6-7 levels are needed before the outer
+  table shrinks to a manageable size → per-reference walk
+  cost (one memory access per level) balloons.
 ```
 
 따라서 실제 64비트 시스템은 32비트와 같은 단위의 균일한 다단계 페이지 테이블을 쓰지 않는다. **희소한 주소 공간 사용을 활용한 4단계 페이징**(x86-64는 가상 주소를 48비트로 제한한다)이나 아래의 대안을 쓴다.
@@ -735,8 +735,8 @@ Logical address (32-bit, 4KB 페이지, 2단계):
 테이블을 **가상 페이지 번호의 해시**로 인덱싱한다.
 
 ```text
-hash(p) → (p, f, next) 항목 체인
-체인 워크하면서 p 일치 찾기
+hash(p) → chain of (p, f, next) entries
+walk the chain until p matches
 ```
 
 ![그림 29. 해시 페이지 테이블](../../images/Week11_p25b.png)
@@ -926,10 +926,10 @@ Inverted PT:
 
 ```c
 typedef struct Block {
-    int start;        // 시작 주소
-    int size;         // 블록 크기
+    int start;        // start address
+    int size;         // block size
     int allocated;    // 0 = free, 1 = allocated
-    char process[10]; // 소유 프로세스 이름
+    char process[10]; // owning process name
     struct Block* next;
 } Block;
 ```
@@ -939,10 +939,10 @@ typedef struct Block {
 ### 10.2 실습 함수와 입출력 예
 
 ```c
-Block* first_fit(Block* head, int size);   // 충분한 첫 홀
-Block* best_fit(Block* head, int size);    // 충분한 가장 작은 홀
-Block* worst_fit(Block* head, int size);   // 가장 큰 홀
-void   release(Block* head, char* process);// 해제 + 인접 합치기
+Block* first_fit(Block* head, int size);   // first sufficient hole
+Block* best_fit(Block* head, int size);    // smallest sufficient hole
+Block* worst_fit(Block* head, int size);   // largest hole
+void   release(Block* head, char* process);// release + coalesce neighbors
 void   print_memory(Block* head);
 ```
 
@@ -959,18 +959,18 @@ Input
 
 Output (First-fit)
   [  0- 199] P1 (200)
-  [200- 549] FREE (350)      <- P2 해제 후
+  [200- 549] FREE (350)      <- after P2 release
   [550- 699] P3 (150)
   [700-1023] FREE (324)
 
   Allocate P4(300) → First-fit → [200-499] P4
   [  0- 199] P1 (200)
   [200- 499] P4 (300)
-  [500- 549] FREE (50)       <- 잔여 홀
+  [500- 549] FREE (50)       <- residual hole
   [550- 699] P3 (150)
   [700-1023] FREE (324)
 
-  외부 단편화 = 50 + 324 = 374 bytes
+  External fragmentation = 50 + 324 = 374 bytes
 ```
 
 확장 과제로는 무작위 요청 스트림을 공급해 전략별 평균 외부 단편화를 비교하고, 50% 규칙을 실험적으로 검증할 수 있다.

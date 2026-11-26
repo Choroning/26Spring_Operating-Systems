@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lab.md) | [한국어](Concepts_Lab.ko.md)
 
-> **최종 수정일:** 2026-11-18
+> **최종 수정일:** 2026-11-27
 
 > **학습 목표:**
 > 1. fork()/wait()를 사용하여 자식 프로세스를 생성하고 관리할 수 있다
@@ -57,10 +57,10 @@ graph LR
 ```c
 pid_t pid = fork();
 if (pid == 0) {
-    // 자식 프로세스
+    // Child process
     printf("Child PID: %d\n", getpid());
 } else {
-    // 부모 프로세스
+    // Parent process
     wait(NULL);
     printf("Parent: child finished\n");
 }
@@ -106,7 +106,7 @@ printf("Before exec\n");
 char *args[] = {"ls", "-l", NULL};
 execvp("ls", args);
 
-// exec가 성공하면 여기에 도달하지 않음
+// This line is never reached if exec succeeds
 printf("After exec\n");
 ```
 
@@ -147,15 +147,15 @@ graph TD
 
 ```c
 int fd[2];
-pipe(fd);  // fd[0]=읽기, fd[1]=쓰기
+pipe(fd);  // fd[0]=read, fd[1]=write
 
 if (fork() == 0) {
-    close(fd[0]);  // 읽기 끝 닫기
+    close(fd[0]);  // Close read end
     char *msg = "hello from child";
-    write(fd[1], msg, strlen(msg));  /* sizeof(msg)가 아닌 strlen(msg) 사용 (아래 참고) */
+    write(fd[1], msg, strlen(msg));  /* strlen(msg), not sizeof(msg) (see the note below) */
     close(fd[1]);
 } else {
-    close(fd[1]);  // 쓰기 끝 닫기
+    close(fd[1]);  // Close write end
     char buf[64] = {0};
     read(fd[0], buf, sizeof(buf));
     printf("Received: %s\n", buf);
@@ -203,11 +203,11 @@ graph LR
 
 ```c
 int fd = open("output.txt",
-    O_WRONLY | O_CREAT | O_TRUNC, 0644);  /* O_WRONLY|O_CREAT|O_TRUNC = 쓰기 전용, 없으면 생성, 내용 비움 */
+    O_WRONLY | O_CREAT | O_TRUNC, 0644);  /* O_WRONLY|O_CREAT|O_TRUNC = write-only, create if missing, clear contents */
 dup2(fd, STDOUT_FILENO);
 close(fd);
 
-// 이 출력은 output.txt로 향함
+// This output goes to output.txt
 printf("Redirected!\n");
 ```
 

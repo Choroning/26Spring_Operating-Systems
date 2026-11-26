@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lab.md) | [한국어](Concepts_Lab.ko.md)
 
-> **최종 수정일:** 2026-11-19
+> **최종 수정일:** 2026-11-27
 
 > **학습 목표:**
 > 1. 태스크 큐와 미리 생성된 워커 스레드를 사용하여 스레드 풀을 구현할 수 있다
@@ -84,7 +84,7 @@ gcc -Wall -pthread -o lab4_tls           lab4_tls.c
 **목표**: 미리 생성된 워커 스레드로 태스크 큐를 구현한다 (교재 4.5.1절).
 
 ```bash
-./lab1_thread_pool    # 4개 워커가 12개 태스크 처리
+./lab1_thread_pool    # 4 workers process 12 tasks
 ```
 
 ### 스레드 풀을 쓰는 이유
@@ -121,31 +121,31 @@ graph LR
 ### 자료 구조
 
 ```c
-#define POOL_SIZE   4     /* 워커 스레드 수 */
-#define QUEUE_SIZE  16    /* 큐의 최대 태스크 수 */
+#define POOL_SIZE   4     /* number of worker threads */
+#define QUEUE_SIZE  16    /* max tasks in queue */
 
-/* 태스크 = 함수 포인터 + 인자 */
-/* void (*function)(int)은 함수 포인터이다. int 매개변수 하나를 받고
-   반환값이 없는(void) 함수의 주소를 저장한다.
-   이를 통해 각 태스크가 어떤 함수를 실행할지 지정할 수 있다. */
+/* A task is simply a function pointer + argument */
+/* void (*function)(int) is a function pointer; it stores the address of
+   a function that takes one int parameter and returns nothing (void).
+   This allows each task to specify which function to run. */
 struct task {
     void (*function)(int);
     int arg;
 };
 
-/* 스레드 풀 구조체 */
+/* Thread pool structure */
 struct thread_pool {
     pthread_t workers[POOL_SIZE];
 
     struct task queue[QUEUE_SIZE];
-    int head;           /* 디큐 인덱스 */
-    int tail;           /* 인큐 인덱스 */
-    int count;          /* 현재 태스크 수 */
+    int head;           /* dequeue index */
+    int tail;           /* enqueue index */
+    int count;          /* current number of tasks */
 
     pthread_mutex_t lock;
-    pthread_cond_t not_empty;   /* 태스크 추가 시 시그널 */
-    pthread_cond_t not_full;    /* 태스크 제거 시 시그널 */
-    int shutdown;               /* 1 = 풀 종료 중 */
+    pthread_cond_t not_empty;   /* signaled when a task is added */
+    pthread_cond_t not_full;    /* signaled when a task is removed */
+    int shutdown;               /* 1 = pool is shutting down */
 };
 ```
 
@@ -164,7 +164,7 @@ void *worker_thread(void *arg)
 
         pthread_mutex_lock(&pool.lock);
 
-        /* 큐가 비어있고 종료 중이 아니면 대기 */
+        /* Wait while queue is empty and not shutting down */
         while (pool.count == 0 && !pool.shutdown)
             pthread_cond_wait(&pool.not_empty, &pool.lock);
 
@@ -173,7 +173,7 @@ void *worker_thread(void *arg)
             break;
         }
 
-        /* 태스크 디큐 */
+        /* Dequeue a task */
         t = pool.queue[pool.head];
         pool.head = (pool.head + 1) % QUEUE_SIZE;
         pool.count--;
@@ -181,7 +181,7 @@ void *worker_thread(void *arg)
 
         pthread_mutex_unlock(&pool.lock);
 
-        /* 락 외부에서 태스크 실행 */
+        /* Execute the task outside the lock */
         printf("[Worker %d] executing task(%d)\n", id, t.arg);
         t.function(t.arg);
     }
@@ -220,7 +220,7 @@ void pool_shutdown(void)
 {
     pthread_mutex_lock(&pool.lock);
     pool.shutdown = 1;
-    pthread_cond_broadcast(&pool.not_empty);  /* 대기 중인 모든 워커 깨움 */
+    pthread_cond_broadcast(&pool.not_empty);  /* wake all waiting workers */
     pthread_mutex_unlock(&pool.lock);
 
     for (int i = 0; i < POOL_SIZE; i++)
@@ -248,7 +248,7 @@ void pool_shutdown(void)
 
 ```bash
 ./lab2_openmp_parallel
-OMP_NUM_THREADS=2 ./lab2_openmp_parallel   # 스레드 수 지정
+OMP_NUM_THREADS=2 ./lab2_openmp_parallel   # control thread count
 ```
 
 이 실습은 단계적으로 진행되는 **3개의 데모**로 구성되어 있다.
@@ -273,14 +273,14 @@ OMP_NUM_THREADS=2 ./lab2_openmp_parallel   # 스레드 수 지정
 `#pragma omp parallel for`로 배열 초기화를 병렬화한다:
 
 ```c
-/* 순차 버전 */
+/* Sequential version */
 t_start = omp_get_wtime();
 for (int i = 0; i < ARRAY_SIZE; i++)
     array[i] = (double)i * 1.5;
 t_end = omp_get_wtime();
 printf("Sequential: %.4f sec\n", t_end - t_start);
 
-/* 병렬 버전 */
+/* Parallel version */
 t_start = omp_get_wtime();
 #pragma omp parallel for
 for (int i = 0; i < ARRAY_SIZE; i++)
@@ -296,12 +296,12 @@ printf("Parallel:   %.4f sec\n", t_end - t_start);
 가장 중요한 데모인 병렬 합산이다:
 
 ```c
-/* 순차 합산 */
+/* Sequential sum */
 double sum_seq = 0.0;
 for (int i = 0; i < ARRAY_SIZE; i++)
     sum_seq += array[i];
 
-/* reduction을 사용한 병렬 합산 */
+/* Parallel sum with reduction */
 double sum_par = 0.0;
 #pragma omp parallel for reduction(+:sum_par)
 for (int i = 0; i < ARRAY_SIZE; i++)
@@ -321,13 +321,13 @@ for (int i = 0; i < ARRAY_SIZE; i++)
 ### `reduction`의 동작 원리
 
 ```text
-reduction 없이:              reduction(+:sum) 사용:
+Without reduction:           With reduction(+:sum):
 
 Thread 0: sum += a[0]       Thread 0: local_sum0 += a[0]
 Thread 1: sum += a[1]       Thread 1: local_sum1 += a[1]
          ↓                               ↓
-   경쟁 조건 발생!             sum = local_sum0 + local_sum1
-                                  (안전한 최종 합산)
+   RACE CONDITION!          sum = local_sum0 + local_sum1
+                                (safe merge at end)
 ```
 
 *그림 4. reduction 유무에 따른 공유 변수 갱신의 비교*
@@ -376,15 +376,15 @@ void *background_work(void *arg)
 ```
 
 ```text
- fork() 이전:                  fork() 이후:
+Before fork():                After fork():
 
- 부모 프로세스                   부모 프로세스           자식 프로세스
+Parent Process                Parent Process       Child Process
 ┌──────────────┐             ┌──────────────┐     ┌──────────────┐
-│ 메인 스레드     │             │ 메인 스레드     │     │ 메인 스레드    │ (복사됨)
-│ 스레드 1       │    fork()   │ 스레드 1      │     │              │ (없음!)
-│ 스레드 2       │ ─────────→  │ 스레드 2      │     │              │ (없음!)
-│ 스레드 3       │             │ 스레드 3      │     │              │ (없음!)
-│ counter = 7  │             │ counter = 10 │     │ counter = 7  │ (고정됨)
+│ Main Thread  │             │ Main Thread  │     │ Main Thread  │ (copy)
+│ Thread 1     │    fork()   │ Thread 1     │     │              │ (gone!)
+│ Thread 2     │ ─────────→  │ Thread 2     │     │              │ (gone!)
+│ Thread 3     │             │ Thread 3     │     │              │ (gone!)
+│ counter = 7  │             │ counter = 10 │     │ counter = 7  │ (frozen)
 └──────────────┘             └──────────────┘     └──────────────┘
 ```
 
@@ -405,7 +405,7 @@ void *background_work(void *arg)
 ```c
 pid_t pid = fork();
 if (pid == 0) {
-    /* 자식: 즉시 exec() 호출 */
+    /* Child: call exec() right away */
     printf("[Child] About to exec 'echo'\n");
     execlp("echo", "echo", "Hello from exec!", NULL);
     perror("exec failed");
@@ -430,8 +430,8 @@ if (pid == 0) {
 
 ```bash
 ./lab4_tls
-# shared_var = 287453 (기대값 400000) 경쟁 조건!
-# 각 스레드의 tls_var는 100000 (항상 정확)
+# shared_var = 287453 (expected 400000) RACE CONDITION!
+# Each thread's tls_var was 100000 (always correct)
 ```
 
 이 실습은 **2개의 데모**로 구성된다: 첫 번째는 공유 변수와 TLS를 비교하고, 두 번째는 errno와 유사한 패턴을 보여준다.
@@ -449,10 +449,10 @@ if (pid == 0) {
 ### 데모 1: 공유 전역 변수 vs 스레드 로컬
 
 ```c
-/* 일반 전역 변수: 모든 스레드가 공유 */
+/* Regular global variable: shared by all threads */
 int shared_var = 0;
 
-/* 스레드 로컬 변수: 각 스레드가 자체 복사본을 가짐 */
+/* Thread-local variable: each thread gets its own copy */
 __thread int tls_var = 0;
 
 void *demo1_worker(void *arg)
@@ -460,8 +460,8 @@ void *demo1_worker(void *arg)
     int tid = *(int *)arg;
 
     for (int i = 0; i < ITERATIONS; i++) {
-        shared_var++;   /* 공유: 경쟁 조건! */
-        tls_var++;      /* 스레드 로컬: 안전, 사적 복사본 */
+        shared_var++;   /* shared: race condition! */
+        tls_var++;      /* thread-local: safe, private copy */
     }
 
     printf("[Thread %d] tls_var = %d (expected %d)\n",
@@ -473,20 +473,20 @@ void *demo1_worker(void *arg)
 4개 스레드가 모두 완료된 후 (각각 100,000회 반복):
 
 ```text
-shared_var = 287453 (expected 400000)  경쟁 조건!
-Each thread's tls_var was 100000       (항상 정확)
+shared_var = 287453 (expected 400000)  RACE CONDITION!
+Each thread's tls_var was 100000       (always correct)
 ```
 
 ### TLS의 동작 원리
 
 ```text
-메모리 배치:
+Memory layout:
 
-shared_var: [     하나의 복사본, 모든 스레드가 읽기/쓰기      ]
-                     ↓ 경쟁 조건 발생
+shared_var: [     one copy, all threads read/write      ]
+                     ↓ RACE CONDITION
 
-tls_var:    [ 스레드 0 복사본 ] [ 스레드 1 복사본 ] [ 스레드 2 복사본 ] [ 스레드 3 복사본 ]
-                     ↓ 각 스레드가 자기 것만 사용, 충돌 없음
+tls_var:    [ Thread 0 copy ] [ Thread 1 copy ] [ Thread 2 copy ] [ Thread 3 copy ]
+                     ↓ each thread has its own, no conflict
 ```
 
 *그림 6. 공유 변수와 스레드 로컬 변수의 메모리 배치*
@@ -514,9 +514,9 @@ void *demo2_worker(void *arg)
     sprintf(name_buf, "Worker-%d", tid);
     thread_name = name_buf;
 
-    set_error((tid + 1) * 100);    /* 각 스레드가 자체 에러 코드 설정 */
+    set_error((tid + 1) * 100);    /* each thread sets its own error code */
 
-    usleep(50000);                 /* 스레드가 겹치도록 대기 */
+    usleep(50000);                 /* sleep so threads overlap */
 
     printf("[%s] error = %d (expected %d)\n",
            thread_name, get_error(), (tid + 1) * 100);

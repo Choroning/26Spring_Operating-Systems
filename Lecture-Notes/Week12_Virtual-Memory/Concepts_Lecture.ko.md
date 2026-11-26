@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 10
 
@@ -110,20 +110,20 @@
 각 프로세스는 자신만의 독립된 가상 주소 공간을 본다. 이 공간은 보통 0부터 시작하고 연속된 것처럼 보이지만, 그 아래의 물리 프레임은 RAM 곳곳에 흩어져 있거나 일부가 디스크에 있을 수 있다.
 
 ```text
-가상 주소 공간 (한 프로세스):
+Virtual Address Space (one process):
 
   HIGH ┌─────────────┐
-       │   Stack     │  ← 아래로 자람
+       │   Stack     │  ← grows downward
        ├─────────────┤
        │             │
-       │   HOLE      │  ← 물리 메모리 소비 없음
+       │  HOLE       │  ← no physical memory consumed
        │             │
        ├─────────────┤
-       │   Heap      │  ← 위로 자람
+       │   Heap      │  ← grows upward
        ├─────────────┤
        │   Data      │
        ├─────────────┤
-       │   Text      │  ← 읽기 전용 코드
+       │   Text      │  ← read-only code
    LOW └─────────────┘
 ```
 
@@ -185,17 +185,17 @@ CPU는 두 종류의 무효를 구분하지 않으며, 둘 다 같은 하드웨�
 CPU가 PTE가 무효인 페이지에 접근하면 **페이지 폴트 트랩**이 발생하여 커널로 제어가 넘어간다.
 
 ```text
-1. CPU가 가상 주소 참조  →  MMU가 PTE 확인.
-2. 유효 비트 = invalid  →  OS로 페이지 폴트 트랩.
-3. OS가 분류:
-     (a) 불법 주소  →  SIGSEGV 전달, 프로세스 종료.
-     (b) 합법이지만 디스크에 있음 → 계속.
-4. OS가 free-frame list에서 빈 프레임 선택
-     (리스트가 비었으면 페이지 교체 실행, 3절).
-5. OS가 디스크 I/O로 페이지를 그 프레임으로 읽음.
-6. OS가 PTE 갱신: 프레임 번호, 유효 비트 세팅, 권한 세팅.
-7. OS가 페이지 폴트를 일으킨 명령어를 RESTART.
-8. 명령어가 재실행됨; 이번엔 PTE 유효 → 성공.
+1. CPU references virtual address  →  MMU checks PTE.
+2. Valid bit = invalid              →  PAGE FAULT trap to OS.
+3. OS classifies:
+     (a) illegal address  →  deliver SIGSEGV, kill the process.
+     (b) valid but on disk →  continue.
+4. OS picks a free frame from the free-frame list
+     (or runs page replacement if the list is empty; see Section 3).
+5. OS schedules disk I/O to read the page into that frame.
+6. OS updates the PTE: frame number, set valid bit, set permissions.
+7. OS RESTARTS the faulting instruction.
+8. The instruction re-executes; this time the PTE is valid → succeeds.
 ```
 
 전체 처리 시간은 일반 메모리 접근(약 100 ns)보다 **몇 자릿수 더 길다.** 회전 디스크는 보통 5~10 ms, SSD는 수백 μs, NVMe는 수십 μs가 걸린다. 따라서 페이지 폴트율을 극히 낮게 유지해야 한다.
@@ -301,20 +301,20 @@ $$
 
 ```text
 1. fork():
-      부모의 PTE를 복사해 자식의 페이지 테이블 구성.
-      부모와 자식의 PTE 모두 같은 물리 프레임을 가리킴.
-      모든 공유 쓰기 가능 페이지를 양쪽 PTE에서 READ-ONLY로 표시.
+      Build the child's page table by copying the parent's PTEs.
+      Both parent and child PTEs point to the SAME physical frames.
+      Mark every shared writable page READ-ONLY in both PTEs.
 
-2. 읽기 접근:
-      폴트 없음. 양쪽 프로세스가 공유 프레임에서 그대로 읽음.
+2. Read access:
+      No fault. Both processes simply read from the shared frame.
 
-3. 쓰기 접근:
-      읽기 전용 표시 때문에 protection fault 발생.
-      OS가 그 페이지를 새 프레임으로 복사.
-      쓰는 쪽의 PTE 갱신: 새 프레임, 다시 쓰기 가능.
-      다른 쪽 PTE는 옛 프레임을 가리킨 채 (역시 다시 쓰기 가능).
+3. Write access:
+      The read-only mark triggers a protection fault.
+      OS copies the page to a new frame.
+      Updates the writer's PTE: new frame, writable again.
+      Other process's PTE still points to the old frame (also writable now).
 
-4. 어느 쪽도 수정하지 않은 페이지는 NEVER 복사됨.
+4. Pages neither side modifies are NEVER copied.
 ```
 
 **Linux, Windows, macOS**가 COW를 사용한다. `fork()` 직후 `exec()`를 호출하는 워크로드(셸, 서버)에서 성능 이득이 크다.
@@ -351,15 +351,15 @@ $$
 ### 3.2 기본 교체 절차와 변경 비트
 
 ```text
-1. 원하는 페이지를 디스크에서 찾음.
-2. 빈 프레임 찾기:
-   - free-frame list에 있으면 사용.
-   - 없으면 페이지 교체 알고리즘으로 VICTIM 프레임 선택.
-       Victim의 dirty bit = 1이면 디스크로 write-back.
-       Victim의 dirty bit = 0이면 바로 폐기 (디스크에 이미 존재).
-3. 원하는 페이지를 이제 빈 프레임으로 읽음.
-4. 페이지 테이블 갱신 (victim을 invalid로, 새 페이지를 valid로).
-5. 폴트 낸 프로세스 재시작.
+1. Locate the desired page on disk.
+2. Find a free frame:
+   - If one exists in the free-frame list, take it.
+   - Otherwise, run the page-replacement algorithm to pick a VICTIM frame.
+       If the victim's dirty bit = 1, write it back to disk.
+       If the victim's dirty bit = 0, just drop it (it is still on disk).
+3. Read the desired page into the now-free frame.
+4. Update the page tables (mark victim invalid, mark new page valid).
+5. Restart the faulting process.
 ```
 
 **변경 비트(dirty bit, modify bit)** 는 페이지에 쓰기가 일어날 때마다 하드웨어가 설정한다. 추방 시점에도 0이면 메모리 사본이 디스크 사본과 같으므로 되쓰기(write-back)를 건너뛸 수 있다.
@@ -641,22 +641,22 @@ LRU 근사 알고리즘은 이 한 비트(또는 몇 비트)로 LRU에 가까운
 OS는 페이지마다 **8비트 바이트**(시프트 레지스터)를 두고, 주기적인 타이머 인터럽트(예: 100 ms마다)에 이를 갱신한다.
 
 ```text
-매 타이머 tick:
-  1. 현재 reference bit를 페이지 바이트의 MSB로 시프트 인.
-  2. 바이트의 나머지를 오른쪽으로 1비트 시프트.
-  3. 하드웨어 reference bit 클리어 (다음 구간 준비).
+On each timer tick:
+  1. Shift the current reference bit into the MSB of the page's byte.
+  2. Shift the rest of the byte right by one.
+  3. Clear the hardware reference bit (ready for the next interval).
 ```
 
 바이트는 왼쪽에서 오른쪽으로 읽는다. **MSB(비트 7)가 가장 최근 구간**이고, 오른쪽으로 한 칸 갈수록 한 구간씩 더 과거이다(비트 0은 추적하는 가장 오래된 구간). 어떤 위치의 `1`은 그 구간에 참조되었음을 뜻한다.
 
 ```text
-비트 위치:    7 6 5 4 3 2 1 0   ← MSB = 가장 최근 구간, LSB = 가장 오래된 구간
-예시 히스토리:
-  1 1 0 0 0 1 0 0   →  최근 2 구간 사용, 이후 3 구간 idle, 그 후 오래전 한 번 사용
-  0 1 1 1 0 1 1 1   →  가장 최근 구간에는 사용 없음, 더 과거에 더 무거운 사용
+Bit position:  7 6 5 4 3 2 1 0   ← MSB = most recent interval, LSB = oldest
+Example histories:
+  1 1 0 0 0 1 0 0   →  used in the last 2 intervals, idle for 3, then used once long ago
+  0 1 1 1 0 1 1 1   →  NOT used in the most-recent interval, but heavier use further back
 
-unsigned 정수로 비교하면 11000100 (196) > 01110111 (119)
-→ 두 번째 페이지가 더 좋은 교체 후보(작은 값 = 덜 최근 사용)
+Compared as unsigned integers, 11000100 (196) > 01110111 (119)
+→ the second page is the better eviction candidate (smaller value = less recent use)
 ```
 
 가장 최근 구간이 가장 높은 자릿값 비트에 놓이므로, 평범한 부호 없는 정수 비교만으로 최근 사용이 오래전 사용보다 높은 순위를 받는다. 정수가 클수록 활동이 더 최근이다.
@@ -670,12 +670,12 @@ unsigned 정수로 비교하면 11000100 (196) > 01110111 (119)
 **FIFO**와 **참조 비트**를 결합한다.
 
 ```text
-페이지를 FIFO 순서로 유지(원형 큐).
-교체가 필요할 때:
-   FIFO 머리 페이지 본다.
-   reference bit = 0 이면 → 이 페이지를 REPLACE.
-   reference bit = 1 이면 → 비트를 클리어, 페이지를 방금 도착한 것처럼 취급,
-                            FIFO 다음 페이지로 진행, 반복.
+Maintain pages in a FIFO order (a circular queue).
+On replacement need:
+   Look at the head page of the FIFO.
+   If reference bit = 0 → REPLACE this page.
+   If reference bit = 1 → clear the bit, treat the page as newly arrived,
+                          advance to the next page in the FIFO, and repeat.
 ```
 
 손 포인터를 가진 **원형 큐**로 구현하며, 알고리즘의 모습이 손이 도는 시계와 같아서 **Clock 알고리즘**이라고 부른다.
@@ -694,18 +694,18 @@ unsigned 정수로 비교하면 11000100 (196) > 01110111 (119)
 ### 4.4 Clock 알고리즘의 시각화
 
 ```text
-[초기 상태]                    [검색 후]
-   v (포인터)                    v (포인터, 새 victim 지정)
+[Initial state]                [After search]
+   v (pointer)                    v (pointer, points to new victim)
 +------+                    +------+
-| P1: 1| → bit=0으로 클리어 | P1: 0|
-| P2: 1| → bit=0으로 클리어 | P2: 0|
-| P3: 0| → VICTIM!          | NEW  | ← 들어오는 페이지 삽입
+| P1: 1| → clear to bit=0   | P1: 0|
+| P2: 1| → clear to bit=0   | P2: 0|
+| P3: 0| → VICTIM!          | NEW  | ← incoming page inserted here
 | P4: 1|                    | P4: 1|
 | P5: 0|                    | P5: 0|
 +------+                    +------+
 
-P1, P2 생존: 비트를 클리어하고 두 번째 기회를 받음.
-P3 교체: 비트가 이미 0이었음.
+P1, P2 survive: their bits are cleared, giving them a second chance.
+P3 is replaced because its bit was already 0.
 ```
 
 *그림 13. P1, P2의 비트를 지우고 P3을 교체하는 clock 검색*
@@ -815,13 +815,13 @@ P3 교체: 비트가 이미 0이었음.
 **악순환:**
 
 ```text
-1. 프로세스가 현재 working set에 비해 프레임 부족
-2. 거의 모든 명령어에서 페이지 폴트
-3. I/O 폭주; 프로세스는 대부분 블록
-4. CPU 사용률 하락 (모두 I/O 대기)
-5. OS가 낮은 CPU 사용률 보고 더 많은 프로세스 스케줄
-6. 이제 모든 프로세스가 더 적은 프레임
-7. 단계 2로 돌아감: 폴트가 더 폭증
+1. Process has too few frames for its current working set
+2. Page faults happen on nearly every instruction
+3. I/O surges; the process is mostly blocked
+4. CPU utilization drops (everyone is waiting on I/O)
+5. The OS sees low CPU utilization and SCHEDULES MORE PROCESSES
+6. Now every process has even fewer frames
+7. Go to step 2: faults explode further
 ```
 
 *그림 15. 스래싱의 악순환*
@@ -886,18 +886,18 @@ WS(t1) = {1, 2, 5, 6, 7}   WS(t2) = {3, 4}
 작업 집합을 정확히 추적하는 것은 비싸므로 보통 **타이머 인터럽트와 참조 비트**로 근사한다.
 
 ```text
-Δ = 10,000회 참조, 타이머 인터럽트는 5,000회 참조마다.
+Suppose Δ = 10,000 references; timer interrupt every 5,000 references.
 
-매 타이머 tick:
-  각 페이지에 대해:
-    현재 reference bit를 in-memory history bit 슬롯으로 복사
-    reference bit 클리어
+On each timer tick:
+  For each page:
+    Copy the current reference bit into an in-memory history bit slot
+    Clear the reference bit
 
-페이지 폴트 결정 시:
-  현재 reference bit + 가장 최근 2개 history bit 확인
-  셋 중 하나라도 1 → 최근 10,000~15,000회 참조 안에 사용됨
-                     → working set의 일부로 간주
-  모두 0 → working set 밖
+On a page-fault decision:
+  Look at the current reference bit + most-recent 2 history bits
+  If any of the three is 1, the page was used in the last 10,000-15,000 references
+                            → counted as part of the working set
+  If all are 0, the page is OUTSIDE the working set
 ```
 
 히스토리 비트가 많을수록 정확도는 높아지지만 타이머 인터럽트마다 하는 기록 작업도 늘어난다. 근사가 늘 그렇듯 적절한 설정은 워크로드에 따라 달라지는 절충이다.
@@ -935,8 +935,8 @@ working-set model과 비교하면 다음과 같다.
 - CPU를 조금 더 쓰는 대신 디스크 I/O를 크게 줄인다. 현대 하드웨어에서는 압축이 SSD 페이징보다 빠른 경우가 많으며, 스왑이 제한적이거나 없는 모바일 기기에서는 사실상 유일한 선택지이다.
 
 ```text
-압축 전                                압축 후
-modified-frame list: [F12][F45][F88]   F99 = F12, F45, F88 페이지의 압축 묶음
+Before compression                     After compression
+modified-frame list: [F12][F45][F88]   F99 = compressed pack of pages F12, F45, F88
 free-frame list:     [F99][F07]        free-frame list: [F07][F12][F45][F88]
 ```
 
@@ -981,12 +981,12 @@ free-frame list:     [F99][F07]        free-frame list: [F07][F12][F45][F88]
 - 그 크기의 블록이 없으면 더 큰 블록을 재귀적으로 반으로 쪼개어(각 반쪽은 서로의 buddy이다) 알맞은 크기에 도달한다.
 
 ```text
-256 KB 세그먼트에서 21 KB 할당:
+Allocating 21 KB from a 256 KB segment:
 
    [           256 KB             ]
-   [   128 KB AL  ][   128 KB AR  ]   ← 쪼개기
-   [ 64 BL ][ 64 BR ][   128 KB   ]   ← AL 쪼개기
-   [32 CL][32 CR][ 64 BR ]...         ← BL 쪼개기, 21 KB 요청에 32 KB 할당
+   [   128 KB AL  ][   128 KB AR  ]   ← split
+   [ 64 BL ][ 64 BR ][   128 KB   ]   ← split AL
+   [32 CL][32 CR][ 64 BR ]...         ← split BL, 32 KB allocated for the 21 KB request
 ```
 
 *그림 23. 256 KB 세그먼트를 쪼개어 21 KB 요청에 32 KB 블록을 할당하는 과정*
@@ -1066,19 +1066,19 @@ Linux의 **`readahead()`** 는 관련 기제로, 파일의 특정 범위를 곧 
 프로그래머가 제어하는 지역성은 OS의 어떤 최적화보다 큰 효과를 낼 수 있다. 페이지 크기가 128워드(`int` 128개)여서 한 행이 정확히 한 페이지를 채우는 128 × 128 `int` 배열을 생각한다.
 
 ```c
-// BAD: 행 우선 언어에서 열 우선 접근, 접근마다 다른 페이지로 점프
+// BAD: column-major access in a row-major language jumps to a new page on every access
 int data[128][128];
 for (int j = 0; j < 128; j++)
     for (int i = 0; i < 128; i++)
-        data[i][j] = 0;          // 128 × 128 = 16,384 페이지 폴트!
+        data[i][j] = 0;          // 128 × 128 = 16,384 page faults!
 ```
 
 ```c
-// GOOD: 행 우선 접근이 저장 레이아웃과 일치
+// GOOD: row-major access matches the storage layout
 int data[128][128];
 for (int i = 0; i < 128; i++)
     for (int j = 0; j < 128; j++)
-        data[i][j] = 0;          // 128 페이지 폴트만
+        data[i][j] = 0;          // only 128 page faults
 ```
 
 두 폴트 수는 프로그램 전체에 할당된 프레임이 128개보다 적다는 가정에서 나온 값이다. 열 우선 접근은 바깥 반복마다 128개 페이지를 모두 건드리므로 매 접근이 폴트가 되어 128 × 128 = 16,384회 폴트가 나고, 행 우선 접근은 한 행(한 페이지)을 다 채운 뒤 다음 행으로 가므로 128회 폴트만 낸다.
@@ -1094,11 +1094,11 @@ for (int i = 0; i < 128; i++)
 전역 교체와 동시 I/O가 만나면 미묘한 문제가 생긴다.
 
 ```text
-프로세스 A: 자기 버퍼 페이지 X로 디스크 READ 시작
-프로세스 B: 페이지 폴트; OS가 페이지 X를 victim으로 선택 (global 교체!)
-         OS가 페이지 X를 프로세스 B의 새 내용으로 다시 씀
-DMA 완료: 원래 디스크 read 결과를 (이제 가로채진) 페이지 X에 씀
-        → 손상!
+Process A: starts a disk READ into buffer page X of process A
+Process B: page-faults; OS picks page X as the victim (global replacement!)
+         OS rewrites page X with process B's new contents
+DMA completes: writes the original disk read into the (now hijacked) page X
+              → corruption!
 ```
 
 *그림 27. 전역 교체가 진행 중인 DMA의 버퍼 페이지를 가로채는 과정*
@@ -1134,13 +1134,13 @@ def fifo(ref_string, num_frames):
     frames = []
     faults = 0
     for page in ref_string:
-        fault = page not in frames     # `frames` 변경 전에 판정
+        fault = page not in frames     # decide BEFORE mutating `frames`
         if fault:
             faults += 1
             if len(frames) < num_frames:
                 frames.append(page)
             else:
-                frames.pop(0)          # 가장 오래된 추방
+                frames.pop(0)          # evict oldest
                 frames.append(page)
         print(f"Ref: {page}  Frames: {frames}  {'* Fault' if fault else ''}")
     return faults

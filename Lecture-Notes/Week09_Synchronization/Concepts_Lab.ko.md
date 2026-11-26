@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lab.md) | [한국어](Concepts_Lab.ko.md)
 
-> **최종 수정일:** 2026-11-18
+> **최종 수정일:** 2026-11-27
 
 > **학습 목표:**
 > 1. xv6의 `sleep()`과 `wakeup()`이 조건 대기를 구현하는 방식과 두 함수가 락을 주고받는 순서를 설명할 수 있다
@@ -92,33 +92,33 @@ graph LR
 ### 2.1 sleep(chan, lk)
 
 ```c
-// 채널 chan에서 잠들며 조건 락 lk를 해제
-// 깨어나면 lk를 다시 획득
+// Sleep on channel chan, releasing condition lock lk.
+// Re-acquires lk when awakened.
 void
 sleep(void *chan, struct spinlock *lk)
 {
   struct proc *p = myproc();
 
-  // p->state를 바꾸고 sched를 호출하려면
-  // p->lock 획득이 필요
-  // p->lock을 쥐고 있으면 어떤 wakeup도
-  // 놓치지 않음이 보장되므로
-  // (wakeup은 p->lock을 획득)
-  // lk를 해제해도 무방
+  // Must acquire p->lock in order to
+  // change p->state and then call sched.
+  // Once we hold p->lock, we can be
+  // guaranteed that we won't miss any wakeup
+  // (wakeup locks p->lock),
+  // so it's okay to release lk.
 
   acquire(&p->lock);  //DOC: sleeplock1
   release(lk);
 
-  // 잠들기
+  // Go to sleep.
   p->chan = chan;
   p->state = SLEEPING;
 
   sched();
 
-  // 정리
+  // Tidy up.
   p->chan = 0;
 
-  // 원래의 락 재획득
+  // Reacquire original lock.
   release(&p->lock);
   acquire(lk);
 }
@@ -161,8 +161,8 @@ graph LR
 ### 2.3 wakeup(chan)
 
 ```c
-// 채널 chan에서 잠든 모든 프로세스를 깨움
-// 호출자는 조건 락을 쥐고 있어야 함
+// Wake up all processes sleeping on channel chan.
+// Caller should hold the condition lock.
 void
 wakeup(void *chan)
 {
@@ -210,10 +210,10 @@ wakeup(void *chan)
 struct pipe {
   struct spinlock lock;
   char data[PIPESIZE];
-  uint nread;     // 읽은 바이트 수
-  uint nwrite;    // 쓴 바이트 수
-  int readopen;   // 읽기 fd가 아직 열려 있음
-  int writeopen;  // 쓰기 fd가 아직 열려 있음
+  uint nread;     // number of bytes read
+  uint nwrite;    // number of bytes written
+  int readopen;   // read fd is still open
+  int writeopen;  // write fd is still open
 };
 ```
 
@@ -232,8 +232,8 @@ data[]   0   1   2   3   4   5   6   7   8           511
                  ^                   ^
           nread % 512 = 2     nwrite % 512 = 7
 
-  저장된 바이트 수 = nwrite - nread             = 5
-  남은 공간       = PIPESIZE - (nwrite - nread) = 507
+  bytes stored = nwrite - nread             = 5
+  free space   = PIPESIZE - (nwrite - nread) = 507
 ```
 
 *그림 3. 단조 증가 카운터로 관리하는 파이프의 원형 버퍼*
@@ -399,7 +399,7 @@ main(int argc, char *argv[])
   int fds[2];
   int pid;
 
-  // 파이프 생성
+  // Create pipe
   if(pipe(fds) < 0){
     printf("pipe() failed\n");
     exit(1);
@@ -412,15 +412,15 @@ main(int argc, char *argv[])
   }
 
   if(pid == 0){
-    // 자식 프로세스 (소비자)
-    close(fds[1]);  // 쓰기 끝 닫기
-    // ... fds[0]에서 읽기 ...
+    // Child process (Consumer)
+    close(fds[1]);  // Close write end
+    // ... read from fds[0] ...
     close(fds[0]);
     exit(0);
   } else {
-    // 부모 프로세스 (생산자)
-    close(fds[0]);  // 읽기 끝 닫기
-    // ... fds[1]에 쓰기 ...
+    // Parent process (Producer)
+    close(fds[0]);  // Close read end
+    // ... write to fds[1] ...
     close(fds[1]);
     wait(0);
     exit(0);
@@ -435,8 +435,8 @@ main(int argc, char *argv[])
 파이프는 메시지 경계가 없는 바이트 스트림이다. 그래서 생산자는 메시지마다 길이 1바이트를 먼저 보내고 본문을 이어 보내며, 소비자는 길이를 먼저 읽은 뒤 그 길이만큼 찰 때까지 `read()`를 반복한다. 한 번의 `read()`가 요청한 것보다 적은 바이트를 반환할 수 있기 때문이다(3.3절의 `for` 반복문).
 
 ```c
-#define NUM_MESSAGES 5   // 생산자가 보낼 메시지 수
-#define MSG_SIZE 64      // 메시지 버퍼의 최대 크기
+#define NUM_MESSAGES 5   // Number of messages the Producer will send
+#define MSG_SIZE 64      // Maximum message buffer size
 
 static void
 consumer(int readfd)
@@ -446,17 +446,17 @@ consumer(int readfd)
 
   printf("[Consumer] Reading from pipe...\n");
   while(1){
-    // 1단계: 메시지 길이(1바이트) 읽기, 파이프가 비어 있으면 잠듦
+    // Step 1: Read the message length (1 byte). Sleeps if the pipe is empty.
     char lenbuf;
     n = read(readfd, &lenbuf, 1);
     if(n <= 0)
-      break;  // EOF 또는 오류
+      break;  // EOF or error
 
     int msglen = (int)lenbuf;
     if(msglen <= 0 || msglen >= MSG_SIZE)
-      break;  // 비정상 길이
+      break;  // Abnormal length
 
-    // 2단계: 본문을 길이만큼 다 찰 때까지 반복해서 읽기
+    // Step 2: Read the body repeatedly until the full length has arrived.
     int total = 0;
     while(total < msglen){
       n = read(readfd, buf + total, msglen - total);
@@ -465,7 +465,7 @@ consumer(int readfd)
       total += n;
     }
     if(total < msglen)
-      break;  // 불완전한 메시지
+      break;  // Incomplete message
 
     buf[total] = '\0';
     printf("[Consumer] Received: %s\n", buf);
@@ -483,8 +483,8 @@ producer(int writefd)
     int msglen = make_message(i, buf, MSG_SIZE);  // "msg i: hello from producer"
 
     char lenbuf = (char)msglen;
-    write(writefd, &lenbuf, 1);   // 1단계: 길이
-    write(writefd, buf, msglen);  // 2단계: 본문
+    write(writefd, &lenbuf, 1);   // Step 1: length
+    write(writefd, buf, msglen);  // Step 2: body
     printf("[Producer] Sent: %s\n", buf);
   }
   printf("[Producer] Done. Closing write end.\n");
@@ -588,7 +588,7 @@ sequenceDiagram
 `sleep()`이 락 매개변수를 받지 않는 단순한 형태라고 하자.
 
 ```c
-// 잘못된 sleep 구현 (락 매개변수 없음)
+// Incorrect sleep implementation (no lock parameter)
 void broken_sleep(void *chan)
 {
   struct proc *p = myproc();
@@ -604,16 +604,16 @@ void broken_sleep(void *chan)
 이 함수로 `piperead()`를 쓰면 조건 락을 직접 해제한 뒤 잠들어야 한다.
 
 ```c
-// 잘못된 piperead: 잃어버린 깨우기 발생 가능
+// Incorrect piperead: a lost wakeup can occur
 int broken_piperead(struct pipe *pi, uint64 addr, int n)
 {
   acquire(&pi->lock);
   while(pi->nread == pi->nwrite && pi->writeopen){
-    release(&pi->lock);        // (A) 락 해제
-    // <-- 여기서 wakeup이 일어나면? -->
-    broken_sleep(&pi->nread);  // (B) 잠들기
+    release(&pi->lock);        // (A) Release lock
+    // <-- What if wakeup happens here? -->
+    broken_sleep(&pi->nread);  // (B) Enter sleep
   }
-  // ... 데이터 읽기 ...
+  // ... read data ...
   release(&pi->lock);
 }
 ```
@@ -623,17 +623,17 @@ int broken_piperead(struct pipe *pi, uint64 addr, int n)
 두 CPU에서 다음 순서로 실행된다고 하자.
 
 ```text
-시점  읽는 쪽 (CPU 0)                   쓰는 쪽 (CPU 1)
+Time  Reader (CPU 0)                    Writer (CPU 1)
 ----  --------------------------------  --------------------------------
- 1    버퍼가 비었는지 검사 (참)
+ 1    Check buffer empty (true)
  2    release(&pi->lock)   // (A)
  3                                      acquire(&pi->lock)
- 4                                      버퍼에 데이터 쓰기
+ 4                                      Write data to buffer
  5                                      wakeup(&pi->nread)
- 6                                      // 읽는 쪽이 아직 SLEEPING이 아니므로 무시됨
+ 6                                      // reader not SLEEPING yet: ignored
  7                                      release(&pi->lock)
  8    broken_sleep(&pi->nread) // (B)
- 9    // 깨워 줄 사람이 없어 영원히 잠듦
+ 9    // sleeps forever: nobody to wake it
 ```
 
 *그림 6. 잘못된 구현에서 깨우기 신호를 잃는 실행 순서*
@@ -650,13 +650,13 @@ sleep(void *chan, struct spinlock *lk)
 {
   struct proc *p = myproc();
 
-  acquire(&p->lock);   // (1) 프로세스 락 획득
-  release(lk);         // (2) 조건 락 해제
+  acquire(&p->lock);   // (1) Acquire process lock
+  release(lk);         // (2) Release condition lock
 
   p->chan = chan;
-  p->state = SLEEPING; // (3) SLEEPING 상태로 설정
+  p->state = SLEEPING; // (3) Set SLEEPING state
 
-  sched();             // (4) 스케줄러로 전환
+  sched();             // (4) Switch to scheduler
 
   p->chan = 0;
 
@@ -673,16 +673,16 @@ sleep(void *chan, struct spinlock *lk)
 4. 그제야 쓰는 쪽의 `wakeup()`이 `p->lock`을 얻어 읽는 쪽을 깨운다.
 
 ```text
-시점  읽는 쪽 (CPU 0)                   쓰는 쪽 (CPU 1)
+Time  Reader (CPU 0)                    Writer (CPU 1)
 ----  --------------------------------  --------------------------------
- 1    버퍼가 비었는지 검사 (참)
+ 1    Check buffer empty (true)
  2    acquire(&p->lock)
  3    release(&pi->lock)
  4    p->state = SLEEPING               acquire(&pi->lock)
- 5    sched() -> p->lock 해제           버퍼에 데이터 쓰기
+ 5    sched() -> p->lock released       Write data to buffer
  6                                      wakeup(&pi->nread)
- 7                                        acquire(&p->lock)   // 이제 성공
- 8                                        p->state = RUNNABLE // 깨어남
+ 7                                        acquire(&p->lock)   // now succeeds
+ 8                                        p->state = RUNNABLE // woken up
  9                                        release(&p->lock)
 ```
 
@@ -701,15 +701,15 @@ sleep(void *chan, struct spinlock *lk)
 **데모 1: 읽는 쪽이 쓰는 쪽을 기다린다.** 부모가 `pause(10)`으로 기다리는 동안 자식의 `read()`가 빈 파이프에서 `&pi->nread` 채널에 잠든다. 부모가 `write()`를 호출하면 `pipewrite()`의 `wakeup(&pi->nread)`가 자식을 깨운다.
 
 ```c
-if(pid == 0){                          // 자식: 읽는 쪽
+if(pid == 0){                          // child: reader
   close(fds[1]);
   printf("[Reader] Calling read()... (pipe is empty, will block)\n");
-  int n = read(fds[0], buf, sizeof(buf) - 1);  // piperead()에서 잠듦
+  int n = read(fds[0], buf, sizeof(buf) - 1);  // sleeps in piperead()
   ...
-} else {                               // 부모: 쓰는 쪽
+} else {                               // parent: writer
   close(fds[0]);
   printf("[Writer] Waiting 10 ticks before sending data...\n");
-  pause(10);                           // 읽는 쪽이 먼저 잠들 시간을 줌
+  pause(10);                           // give the reader time to sleep first
   write(fds[1], msg, strlen(msg));     // wakeup(&pi->nread)
   close(fds[1]);
   wait(0);
@@ -719,16 +719,16 @@ if(pid == 0){                          // 자식: 읽는 쪽
 **데모 2: 버퍼가 가득 차면 쓰는 쪽이 잠든다.** 부모는 `PIPESIZE`(512)보다 큰 600바이트를 한 번의 `write()`로 쓰고, 자식은 `pause(10)` 뒤에 읽기 시작한다. 512바이트를 쓴 시점에 버퍼가 가득 차므로 부모는 `&pi->nwrite`에서 잠들고, 자식이 읽어 공간이 생기면 깨어나 나머지 88바이트를 쓴다.
 
 ```c
-// 부모: 600바이트를 한 번에 쓰기
+// parent: writes 600 bytes at once
 char bigbuf[600];
 for(int i = 0; i < 600; i++)
   bigbuf[i] = 'A' + (i % 26);
-int written = write(fds[1], bigbuf, 600);   // 512바이트 뒤 sleep(&pi->nwrite)
+int written = write(fds[1], bigbuf, 600);   // sleep(&pi->nwrite) after 512 bytes
 
-// 자식: 10틱 뒤에 128바이트씩 읽기
+// child: reads 128 bytes at a time after 10 ticks
 pause(10);
 while((n = read(fds[0], buf, sizeof(buf))) > 0)
-  total += n;                               // 읽을 때마다 wakeup(&pi->nwrite)
+  total += n;                               // wakeup(&pi->nwrite) on every read
 ```
 
 **데모 3: 쓰기 끝을 닫으면 EOF가 전달된다.** 부모는 메시지 하나를 쓰고 `pause(10)` 뒤에 쓰기 끝을 닫는다. 자식은 첫 `read()`로 메시지를 받고, 두 번째 `read()`에서 다시 잠든다. 부모의 `close()`가 `pipeclose()`를 거쳐 `writeopen = 0`과 `wakeup(&pi->nread)`를 수행하면 자식은 깨어나 0을 반환받는다.

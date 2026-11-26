@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 1, 2
 
@@ -224,7 +224,7 @@ ISR(인터럽트 서비스 루틴)은 특정 인터럽트에 대응하여 실행
 ```bash
 git clone https://github.com/mit-pdos/xv6-riscv
 cd xv6-riscv
-make qemu    # QEMU 에뮬레이터에서 xv6 부팅
+make qemu    # Boot xv6 in the QEMU emulator
 ```
 
 xv6를 빌드하려면 다음 도구가 사전에 설치되어 있어야 한다:

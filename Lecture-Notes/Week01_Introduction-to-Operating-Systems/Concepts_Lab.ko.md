@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lab.md) | [한국어](Concepts_Lab.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 
 > **학습 목표:**
 > 1. 코딩 에이전트(예: Gemini CLI, Claude Code)를 설치하고 인증할 수 있다
@@ -105,14 +105,14 @@ Gemini CLI는 무료이므로 실습용으로 부담 없이 사용 가능하다.
 **설치 명령어:**
 
 ```bash
-npm install -g @google/gemini-cli           # Gemini CLI (무료)
-npm install -g @anthropic-ai/claude-code    # Claude Code (유료)
+npm install -g @google/gemini-cli           # Gemini CLI (free)
+npm install -g @anthropic-ai/claude-code    # Claude Code (paid)
 ```
 
 **설치 확인:**
 
 ```bash
-gemini --version    # 또는: claude --version
+gemini --version    # or: claude --version
 ```
 
 **확인 사항:**
@@ -137,8 +137,8 @@ gemini --version    # 또는: claude --version
 **예시 프롬프트:**
 
 ```text
-"~/Downloads에 있는 파일들을 파일 유형별 하위 폴더
- (images, documents, code 등)로 정리해줘. 실행 전에 계획을 보여줘."
+"Organize the files in ~/Downloads into subdirectories by file type
+ (images, documents, code, etc.). Show me the plan before executing."
 ```
 
 **관찰할 점:**
@@ -167,8 +167,8 @@ gemini --version    # 또는: claude --version
 **예시 프롬프트:**
 
 ```text
-"이 코드베이스를 읽고 아키텍처 개요, 설치 방법,
- 사용 예시가 포함된 포괄적인 README.md를 작성해줘."
+"Read this codebase and write a comprehensive README.md that includes
+ an architecture overview, installation instructions, and usage examples."
 ```
 
 **결과 평가:**
@@ -212,17 +212,17 @@ gemini --version    # 또는: claude --version
 **실습 3의 README를 활용한 예시 워크플로:**
 
 ```text
-You:   "고품질 오픈소스 README를 평가하기 위한 루브릭을 만들어줘."
-Agent: 8개 기준 반환 (설명, 설치, 사용법, 아키텍처, ...)
+You:   "Create a rubric for evaluating a high-quality open-source README."
+Agent: Returns 8 criteria (description, installation, usage, architecture, ...)
 
-You:   "네가 작성한 README를 이 루브릭으로 평가해줘. 각 기준별로 점수를 매겨."
-Agent: 6/8점. 미충족: 아키텍처 다이어그램, 기여 가이드.
+You:   "Evaluate the README you wrote against this rubric. Score each criterion."
+Agent: 6/8. Not met: architecture diagram, contribution guide.
 
-You:   "미충족 기준을 모두 수정해. 아키텍처 다이어그램과 기여 가이드를 추가해."
-Agent: 두 항목을 추가하여 README 업데이트.
+You:   "Fix all unmet criteria. Add an architecture diagram and a contribution guide."
+Agent: Updates README with both additions.
 
-You:   "다시 평가해. 모든 기준이 충족됐어?"
-Agent: 8/8점. 모든 기준 충족.
+You:   "Evaluate again. Are all criteria met?"
+Agent: 8/8. All criteria met.
 ```
 
 **중요한 이유:**
@@ -241,8 +241,8 @@ Agent: 8/8점. 모든 기준 충족.
 **예시 프롬프트:**
 
 ```text
-"x86용 최소 부팅 가능 OS를 만들어줘. 화면에 'Hello, OS!'를 출력해야 해.
- Makefile과 QEMU에서 실행하는 방법도 포함해줘."
+"Create a minimal bootable OS for x86. It should print 'Hello, OS!' to the screen.
+ Include a Makefile and instructions for running it in QEMU."
 ```
 
 **예상 결과 파일:**

@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-18
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 3 (3.4-3.8)
 
@@ -196,9 +196,9 @@ IPC는 현대 소프트웨어 어디에서나 사용된다.
   └───┴───┴───┴───┴───┘
     ↑               ↑
    out             in
-  (소비자)         (생산자)
+  (consumer)      (producer)
 
- 원형 배열 (순환)
+ Circular array (wraps around)
 ```
 
 *그림 3. 원형 배열로 구현한 유한 버퍼와 in, out 위치*
@@ -217,8 +217,8 @@ typedef struct {
 } item;
 
 item buffer[BUFFER_SIZE];
-int in = 0;    /* 다음 쓰기 위치 (생산자) */
-int out = 0;   /* 다음 읽기 위치 (소비자) */
+int in = 0;    /* Next write position (producer) */
+int out = 0;   /* Next read position (consumer) */
 ```
 
 - **원형 배열(circular array)** 로 구현한다.
@@ -236,10 +236,10 @@ int out = 0;   /* 다음 읽기 위치 (소비자) */
 item next_produced;
 
 while (true) {
-    /* next_produced에 항목 생산 */
+    /* produce an item in next_produced */
 
     while (((in + 1) % BUFFER_SIZE) == out)
-        ; /* 바쁜 대기 -- 버퍼 가득 참 */
+        ; /* busy wait -- buffer full */
 
     buffer[in] = next_produced;
     in = (in + 1) % BUFFER_SIZE;
@@ -253,12 +253,12 @@ item next_consumed;
 
 while (true) {
     while (in == out)
-        ; /* 바쁜 대기 -- 버퍼 비어 있음 */
+        ; /* busy wait -- buffer empty */
 
     next_consumed = buffer[out];
     out = (out + 1) % BUFFER_SIZE;
 
-    /* next_consumed의 항목 소비 */
+    /* consume the item in next_consumed */
 }
 ```
 
@@ -336,16 +336,16 @@ while (true) {
 **랑데부(Rendezvous):** 블로킹 send와 블로킹 receive의 조합이다. 송신자와 수신자가 서로를 기다리며, 생산자-소비자 문제가 간단하게 해결된다.
 
 ```c
-/* 생산자: 블로킹 send */
+/* Producer: blocking send */
 while (true) {
-    /* next_produced에 항목 생산 */
-    send(next_produced);    /* 수신될 때까지 대기 */
+    /* produce an item in next_produced */
+    send(next_produced);    /* waits until received */
 }
 
-/* 소비자: 블로킹 receive */
+/* Consumer: blocking receive */
 while (true) {
-    receive(next_consumed); /* 메시지가 도착할 때까지 대기 */
-    /* next_consumed의 항목 소비 */
+    receive(next_consumed); /* waits until a message arrives */
+    /* consume the item in next_consumed */
 }
 ```
 
@@ -378,13 +378,13 @@ POSIX는 **메모리 매핑 파일** 기반의 공유 메모리 API를 제공한
 **3단계 절차:**
 
 ```c
-/* 1단계: 공유 메모리 객체 생성 */
+/* Step 1: Create a shared memory object */
 int fd = shm_open(name, O_CREAT | O_RDWR, 0666);
 
-/* 2단계: 크기 설정 */
+/* Step 2: Set the size */
 ftruncate(fd, 4096);
 
-/* 3단계: 주소 공간에 매핑 */
+/* Step 3: Map into the address space */
 char *ptr = (char *)mmap(0, 4096, PROT_READ | PROT_WRITE,
                           MAP_SHARED, fd, 0);
 ```
@@ -418,7 +418,7 @@ int main()
     char *ptr;
 
     fd = shm_open(name, O_CREAT | O_RDWR, 0666);
-    ftruncate(fd, SIZE);  /* 위 참고 */
+    ftruncate(fd, SIZE);  /* see note above */
     ptr = (char *)mmap(0, SIZE, PROT_READ | PROT_WRITE,
                         MAP_SHARED, fd, 0);
 
@@ -526,9 +526,9 @@ Mach의 핵심 개념은 **모든 것이 메시지**라는 것이다.
 ```c
 mach_port_t port;
 mach_port_allocate(
-    mach_task_self(),           /* 태스크 자체에 대한 참조 */
-    MACH_PORT_RIGHT_RECEIVE,    /* 수신 권한 */
-    &port);                     /* 포트 이름 */
+    mach_task_self(),           /* reference to the task itself */
+    MACH_PORT_RIGHT_RECEIVE,    /* receive right */
+    &port);                     /* port name */
 ```
 
 **메시지 구조:** 메시지는 메시지 크기와 송신, 수신 포트를 담은 고정 크기 헤더와 실제 데이터를 담은 가변 크기 본문으로 이루어진다.
@@ -536,11 +536,11 @@ mach_port_allocate(
 **메시지 송수신:**
 
 ```c
-/* 메시지 보내기 */
+/* Sending a message */
 mach_msg(message, MACH_SEND_MSG, size, 0, MACH_PORT_NULL,
          MACH_MSG_TIMEOUT_NONE, MACH_PORT_NULL);
 
-/* 메시지 받기 */
+/* Receiving a message */
 mach_msg(message, MACH_RCV_MSG, 0, size, port,
          MACH_MSG_TIMEOUT_NONE, MACH_PORT_NULL);
 ```
@@ -627,12 +627,12 @@ int main(void)
 
     pid = fork();
 
-    if (pid > 0) {           /* 부모 프로세스 */
+    if (pid > 0) {           /* Parent process */
         close(fd[READ_END]);
         write(fd[WRITE_END], write_msg, strlen(write_msg) + 1);
         close(fd[WRITE_END]);
     }
-    else if (pid == 0) {     /* 자식 프로세스 */
+    else if (pid == 0) {     /* Child process */
         close(fd[WRITE_END]);
         read(fd[READ_END], read_msg, BUFFER_SIZE);
         printf("read %s", read_msg);
@@ -654,8 +654,8 @@ int main(void)
 **셸에서의 활용:**
 
 ```text
-ls -l | less                          # ls의 stdout이 파이프를 통해 less의 stdin으로 전달
-cat file.txt | grep "error" | wc -l   # 파이프 체인
+ls -l | less                          # ls's stdout is piped to less's stdin
+cat file.txt | grep "error" | wc -l   # pipe chain
 ```
 
 Windows에서도 파이프를 사용한다(예: `dir | more`).
@@ -674,14 +674,14 @@ Windows에서도 파이프를 사용한다(예: `dir | more`).
 *표 7. 일반 파이프와 명명 파이프의 비교*
 
 ```c
-/* 생성 */
-mkfifo("/tmp/my_fifo", 0666);  /* 아래 참고 */
+/* Creation */
+mkfifo("/tmp/my_fifo", 0666);  /* see note below */
 
-/* 쓰기 프로세스 */
+/* Writer process */
 int fd = open("/tmp/my_fifo", O_WRONLY);
 write(fd, "Hello", 6);
 
-/* 읽기 프로세스 (별도 프로그램) */
+/* Reader process (separate program) */
 int fd = open("/tmp/my_fifo", O_RDONLY);
 read(fd, buf, 6);
 ```
@@ -729,7 +729,7 @@ flowchart LR
 - **셸 작업 제어:** `|`가 프로세스 사이에 익명 파이프를 생성한다.
 
 ```bash
-# 2개의 파이프로 연결된 3개의 프로세스
+# 3 processes connected by 2 pipes
 find / -name "*.log" 2>/dev/null | xargs grep "ERROR" | sort -u
 ```
 
@@ -959,13 +959,13 @@ int main() {
     pipe(fd);
 
     if (fork() == 0) {
-        /* 자식: 파이프에서 읽기 */
+        /* Child: read from pipe */
         close(fd[WRITE_END]);
         read(fd[READ_END], read_msg, sizeof(read_msg));
         printf("Child received: %s\n", read_msg);
         close(fd[READ_END]);
     } else {
-        /* 부모: 파이프에 쓰기 */
+        /* Parent: write to pipe */
         close(fd[READ_END]);
         write(fd[WRITE_END], write_msg, strlen(write_msg) + 1);
         close(fd[WRITE_END]);
@@ -978,8 +978,8 @@ int main() {
 **실행 흐름:**
 
 ```text
-1. pipe(fd) → fd[0]=read, fd[1]=write 생성
-2. fork() → 부모와 자식 모두 fd[0], fd[1] 보유
+1. pipe(fd) → fd[0]=read, fd[1]=write created
+2. fork() → both parent and child have fd[0], fd[1]
 3. Parent: close(READ_END) → write → close(WRITE_END) → wait
 4. Child: close(WRITE_END) → read → printf → close(READ_END)
 ```
@@ -999,7 +999,7 @@ int main() {
     pipe(fd);
 
     if (fork() == 0) {
-        /* 생산자 (자식) */
+        /* Producer (child) */
         close(fd[READ_END]);
         for (int i = 0; i < 5; i++) {
             int item = i * 10;
@@ -1008,7 +1008,7 @@ int main() {
         }
         close(fd[WRITE_END]);
     } else {
-        /* 소비자 (부모) */
+        /* Consumer (parent) */
         close(fd[WRITE_END]);
         int item;
         while (read(fd[READ_END], &item, sizeof(int)) > 0) {

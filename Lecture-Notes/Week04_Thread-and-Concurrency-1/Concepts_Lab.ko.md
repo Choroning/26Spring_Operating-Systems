@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lab.md) | [한국어](Concepts_Lab.ko.md)
 
-> **최종 수정일:** 2026-11-18
+> **최종 수정일:** 2026-11-27
 
 > **학습 목표:**
 > 1. `pthread_create`와 `pthread_join`을 사용하여 스레드를 생성하고 합류(join)시킬 수 있다
@@ -69,15 +69,15 @@ gcc -Wall -O2 -pthread -o lab4_speedup   lab4_speedup.c
 **목표:** `pthread_create`와 `pthread_join`을 사용하여 스레드를 생성하고 합류(join)시킨다.
 
 ```bash
-./lab1_hello_threads        # 4개 스레드 (기본값)
-./lab1_hello_threads 8      # 8개 스레드
+./lab1_hello_threads        # 4 threads (default)
+./lab1_hello_threads 8      # 8 threads
 ```
 
 **핵심 API** (교재 4.4절):
 
 ```c
-pthread_create(&tid, NULL, func, arg);   // 스레드 생성
-pthread_join(tid, NULL);                 // 스레드 종료 대기
+pthread_create(&tid, NULL, func, arg);   // Create a thread
+pthread_join(tid, NULL);                 // Wait for a thread to finish
 ```
 
 > **[컴퓨터프로그래밍]** `pthread_create`의 세 번째 인자는 **함수 포인터(function pointer)** 이다. `void *(*func)(void *)`는 `void *` 매개변수를 받고 `void *`를 반환하는 함수를 가리키는 포인터를 뜻한다. 새 스레드가 어떤 함수를 진입점으로 실행할지 알려 주는 역할을 한다.
@@ -85,26 +85,26 @@ pthread_join(tid, NULL);                 // 스레드 종료 대기
 ### 2.1 스레드 생명주기
 
 ```text
- 메인 스레드         스레드 0        스레드 1        스레드 2        스레드 3
+Main Thread          Thread 0        Thread 1        Thread 2        Thread 3
     |
-    |--create()---> 시작
-    |--create()-----------------> 시작
-    |--create()-------------------------------> 시작
-    |--create()----------------------------------------------> 시작
-    |                |             |             |              |
-    |                      (동시 실행: 순서는 스케줄러에 따라 결정)
-    |                |              |            |              |
-    |                |              |    printf("Hello 2!")     |
-    |         printf("Hello 0!")    |            |              |
-    |                |              |            |      printf("Hello 3!")
-    |                |      printf("Hello 1!")   |              |
-    |                |              |            |              |
-    |--join(T0)----> 완료            |            |              |
-    |--join(T1)------------------> 완료           |              |
-    |--join(T2)-------------------------------> 완료             |
-    |--join(T3)----------------------------------------------> 완료
+    |--create()-----> Start
+    |--create()---------------------> Start
+    |--create()-------------------------------------> Start
+    |--create()------------------------------------------------------> Start
+    |                   |               |               |                |
+    |                  (concurrent execution: order decided by scheduler)
+    |                   |               |               |                |
+    |                   |               |       printf("Hello 2!")       |
+    |           printf("Hello 0!")      |               |                |
+    |                   |               |               |        printf("Hello 3!")
+    |                   |         printf("Hello 1!")    |                |
+    |                   |               |               |                |
+    |--join(T0)-----> Done              |               |                |
+    |--join(T1)----------------------> Done             |                |
+    |--join(T2)--------------------------------------> Done              |
+    |--join(T3)------------------------------------------------------> Done
     |
- "모든 스레드가 종료되었습니다."
+ "All threads finished."
 ```
 
 *그림 2. 메인 스레드가 네 스레드를 생성하고 합류시키는 과정*
@@ -122,14 +122,14 @@ pthread_join(tid, NULL);                 // 스레드 종료 대기
 **목표:** 배열을 여러 스레드에 나누어 맡기고, 각 스레드가 **부분 합(partial sum)** 을 계산한다.
 
 ```text
-배열: [1, 2, 3, ..., 1000]
+Array: [1, 2, 3, ..., 1000]
 
-스레드 0: 합계 [  1 ~ 250 ] = 31375
-스레드 1: 합계 [251 ~ 500 ] = 93875
-스레드 2: 합계 [501 ~ 750 ] = 156375
-스레드 3: 합계 [751 ~ 1000] = 218875
-                           ──────
-전체 합계                   = 500500 ✓
+Thread 0: sum [  1 ~ 250 ] = 31375
+Thread 1: sum [251 ~ 500 ] = 93875
+Thread 2: sum [501 ~ 750 ] = 156375
+Thread 3: sum [751 ~ 1000] = 218875
+                              ──────
+Total                       = 500500 ✓
 ```
 
 ```mermaid
@@ -153,7 +153,7 @@ graph TD
 ### 3.1 핵심 코드 패턴
 
 ```c
-/* 각 스레드가 자기 담당 구간을 계산: 공유 충돌 없음 */
+/* Each thread computes its own range: no shared-write conflict */
 void *sum_array(void *arg)
 {
     int id    = ((struct thread_arg *)arg)->id;
@@ -161,7 +161,7 @@ void *sum_array(void *arg)
     int start = id * chunk;
     int end   = (id == nthreads - 1) ? ARRAY_SIZE : start + chunk;
 
-    partial_sum[id] = 0;                        // 스레드마다 별도 인덱스 사용
+    partial_sum[id] = 0;                        // Each thread writes to its own index
     for (int i = start; i < end; i++)
         partial_sum[id] += array[i];
 
@@ -190,7 +190,7 @@ void *sum_array(void *arg)
 ```c
 for (int i = 0; i < 4; i++)
     pthread_create(&t[i], NULL,
-                   func, &i);  // 모두 &i를 공유!
+                   func, &i);  // All threads share &i!
 ```
 
 출력 (비결정적):
@@ -207,7 +207,7 @@ Thread received id = 4
 ```c
 int tids[4];
 for (int i = 0; i < 4; i++) {
-    tids[i] = i;               // 별도 복사본
+    tids[i] = i;               // Separate copy
     pthread_create(&t[i], NULL,
                    func, &tids[i]);
 }
@@ -227,17 +227,17 @@ Thread received id = 3
 ### 4.1 이런 일이 발생하는 이유
 
 ```text
-메인 (반복문)            스레드 0             스레드 1
+Main (loop)              Thread 0             Thread 1
     |
   i = 0
-    |--create(&i)-----> 시작
-  i = 1                  |
-    |--create(&i)-------------------------> 시작
-  i = 2                  |                   |
-    :                id = *(&i)          id = *(&i)
-    :                 2를 읽음!             2를 읽음!
-    :                    |                   |
-    :                   둘 다 0, 1 대신 id=2를 받음!
+    |--create(&i)-------> Start
+  i = 1                     |
+    |--create(&i)----------------------------> Start
+  i = 2                     |                    |
+    :                   id = *(&i)           id = *(&i)
+    :                    Reads 2!             Reads 2!
+    :                       |                    |
+    :                   Both get id=2 instead of 0, 1!
 ```
 
 *그림 4. 반복문 변수 i의 주소를 공유한 두 스레드가 같은 값을 읽는 과정*

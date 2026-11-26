@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lab.md) | [한국어](Concepts_Lab.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 
 > **학습 목표:**
 > 1. RISC-V에서 페이지 폴트가 발생해 xv6 커널이 처리하기까지의 전체 흐름을 설명할 수 있다
@@ -93,11 +93,11 @@ RISC-V에서 트랩이 발생하면 그 원인이 `scause` 레지스터에 기�
 ### 1.3 PTE 플래그와 RSW 비트
 
 ```c
-#define PTE_V (1L << 0) // valid: 유효한 PTE
-#define PTE_R (1L << 1) // read: 읽기 권한
-#define PTE_W (1L << 2) // write: 쓰기 권한
-#define PTE_X (1L << 3) // execute: 실행 권한
-#define PTE_U (1L << 4) // user: 사용자 모드 접근 권한
+#define PTE_V (1L << 0) // valid - valid PTE
+#define PTE_R (1L << 1) // read  - read permission
+#define PTE_W (1L << 2) // write - write permission
+#define PTE_X (1L << 3) // execute - execute permission
+#define PTE_U (1L << 4) // user - user mode access permission
 ```
 
 ```text
@@ -127,28 +127,28 @@ RISC-V에서 트랩이 발생하면 그 원인이 `scause` 레지스터에 기�
 uint64
 usertrap(void)
 {
-  // ... (생략) ...
+  // ... (omitted) ...
 
   struct proc *p = myproc();
 
-  // 사용자 프로그램 카운터 저장
+  // save user program counter.
   p->trapframe->epc = r_sepc();
 
   if(r_scause() == 8){
-    // 시스템 콜
+    // system call
     // ...
-    // sepc는 ecall 명령어를 가리키지만
-    // 다음 명령어로 돌아가야 하므로 4를 더함
+    // sepc points to the ecall instruction,
+    // but we want to return to the next instruction.
     p->trapframe->epc += 4;
     // ...
     syscall();
   } else if((which_dev = devintr()) != 0){
-    // 장치 인터럽트
+    // device interrupt
   } else if((r_scause() == 15 || r_scause() == 13) &&
             vmfault(p->pagetable, r_stval(), (r_scause() == 13)? 1 : 0) != 0) {
-    // 지연 할당된 페이지의 페이지 폴트
+    // page fault on lazily-allocated page
   } else {
-    // 처리할 수 없는 예외이면 프로세스를 kill
+    // unhandled exception: kill the process
     printf("usertrap(): unexpected scause 0x%lx pid=%d\n", r_scause(), p->pid);
     printf("            sepc=0x%lx stval=0x%lx\n", r_sepc(), r_stval());
     setkilled(p);
@@ -174,18 +174,18 @@ vmfault(pagetable_t pagetable, uint64 va, int read)
   uint64 mem;
   struct proc *p = myproc();
 
-  if (va >= p->sz)               // (1) 프로세스 주소 공간 안의 주소인지 검사
+  if (va >= p->sz)               // (1) Check if address is within process address space
     return 0;
-  va = PGROUNDDOWN(va);          // (2) 페이지 경계로 정렬
-  if(ismapped(pagetable, va)) {  // (3) 이미 매핑된 페이지인지 검사
+  va = PGROUNDDOWN(va);          // (2) Align to page boundary
+  if(ismapped(pagetable, va)) {  // (3) Check if page is already mapped
     return 0;
   }
-  mem = (uint64) kalloc();       // (4) 물리 페이지 할당
+  mem = (uint64) kalloc();       // (4) Allocate a physical page
   if(mem == 0)
     return 0;
-  memset((void *) mem, 0, PGSIZE);  // (5) 0으로 초기화
+  memset((void *) mem, 0, PGSIZE);  // (5) Initialize to zero
   if (mappages(p->pagetable, va, PGSIZE, mem, PTE_W|PTE_U|PTE_R) != 0) {
-    kfree((void *)mem);          // (6) 페이지 테이블에 매핑
+    kfree((void *)mem);          // (6) Map in page table
     return 0;
   }
   return mem;
@@ -206,31 +206,31 @@ vmfault(pagetable_t pagetable, uint64 va, int read)
 ### 2.3 전체 흐름
 
 ```text
-사용자 프로그램: 메모리 접근 (예: *ptr = 42;)
+User program: memory access (e.g., *ptr = 42;)
         |
         v
-   [MMU] PTE 검사 -> 유효하지 않음
+   [MMU] PTE check -> invalid
         |
         v
-   [하드웨어] scause = 15 (store page fault)
-              stval = 폴트를 일으킨 가상 주소
-              sepc  = 폴트를 일으킨 명령어의 주소
+   [Hardware] scause = 15 (store page fault)
+              stval = faulting virtual address
+              sepc  = faulting instruction address
         |
         v
-   [trampoline.S] uservec -> 레지스터 저장
+   [trampoline.S] uservec -> save registers
         |
         v
    [trap.c] usertrap()
-        |--- scause == 8 ?       --> 시스템 콜 처리
-        |--- devintr() ?         --> 장치 인터럽트 처리
-        |--- scause == 13 or 15 ? --> vmfault() 호출
+        |--- scause == 8 ?       --> system call handling
+        |--- devintr() ?         --> device interrupt handling
+        |--- scause == 13 or 15 ? --> call vmfault()
         |         |
-        |         |--- 성공: 물리 메모리 할당 + 매핑 생성
-        |         |--- 실패: 프로세스 kill
+        |         |--- success: allocate physical memory + create mapping
+        |         |--- failure: kill the process
         |
         v
-   [trampoline.S] userret -> 사용자 모드로 복귀
-                             (같은 명령어를 다시 실행 -> 이번에는 성공)
+   [trampoline.S] userret -> return to user mode
+                             (re-execute the same instruction -> succeeds this time)
 ```
 
 *그림 3. 사용자 프로그램의 메모리 접근에서 페이지 폴트 처리와 복귀까지*
@@ -261,14 +261,14 @@ uvmcopy(pagetable_t old, pagetable_t new, uint64 sz)
 
   for(i = 0; i < sz; i += PGSIZE){
     if((pte = walk(old, i, 0)) == 0)
-      continue;   // 페이지 테이블 항목이 할당되지 않음
+      continue;   // page table entry hasn't been allocated
     if((*pte & PTE_V) == 0)
-      continue;   // 물리 페이지가 할당되지 않음
+      continue;   // physical page hasn't been allocated
     pa = PTE2PA(*pte);
     flags = PTE_FLAGS(*pte);
-    if((mem = kalloc()) == 0)        // <-- 페이지마다 새 물리 메모리 할당
+    if((mem = kalloc()) == 0)        // <-- allocate new physical memory for every page
       goto err;
-    memmove(mem, (char*)pa, PGSIZE); // <-- 4 KB 전체 복사
+    memmove(mem, (char*)pa, PGSIZE); // <-- copy all 4 KB
     if(mappages(new, i, PGSIZE, (uint64)mem, flags) != 0){
       kfree(mem);
       goto err;
@@ -317,7 +317,7 @@ COW 포크는 다음과 같이 동작한다.
 PTE의 RSW 비트 하나를 COW 표시로 쓴다. `kernel/riscv.h`에 다음을 추가한다.
 
 ```c
-#define PTE_COW (1L << 8)  // RSW 비트 하나를 COW 표시로 사용
+#define PTE_COW (1L << 8)  // Use one of the RSW bits as a COW marker
 ```
 
 RSW는 PTE의 8번과 9번 비트이며, 하드웨어(MMU)는 이 비트를 무시한다. 따라서 운영체제가 어떤 목적으로든 자유롭게 쓸 수 있다.
@@ -327,7 +327,7 @@ RSW는 PTE의 8번과 9번 비트이며, 하드웨어(MMU)는 이 비트를 무�
 `uvmcopy()`를 다음과 같이 바꾼다(설계 의사코드).
 
 ```c
-// COW 포크를 위해 수정한 uvmcopy() (의사코드)
+// Modified uvmcopy() for COW fork (pseudocode)
 int
 uvmcopy(pagetable_t old, pagetable_t new, uint64 sz)
 {
@@ -343,17 +343,17 @@ uvmcopy(pagetable_t old, pagetable_t new, uint64 sz)
     pa = PTE2PA(*pte);
     flags = PTE_FLAGS(*pte);
 
-    // [핵심 변경] 쓰기 가능한 페이지를 읽기 전용 + COW 표시로 변경
+    // [Key change] Change writable pages to read-only + COW marked
     if(flags & PTE_W) {
-      flags = (flags & ~PTE_W) | PTE_COW;  // W 제거, COW 추가
-      *pte = PA2PTE(pa) | flags;           // 부모의 PTE도 수정
+      flags = (flags & ~PTE_W) | PTE_COW;  // Remove W, add COW
+      *pte = PA2PTE(pa) | flags;           // Modify the parent's PTE too
     }
 
-    // 자식의 페이지 테이블에 같은 물리 페이지를 매핑 (복사 없음)
+    // Map the same physical page in the child's page table (no copy)
     if(mappages(new, i, PGSIZE, pa, flags) != 0)
       goto err;
 
-    // 참조 카운트 증가 (3.6절)
+    // Increment reference count (Section 3.6)
     krefpage((void*)pa);
   }
   return 0;
@@ -373,7 +373,7 @@ uvmcopy(pagetable_t old, pagetable_t new, uint64 sz)
 `usertrap()`에서, 또는 별도의 COW 폴트 처리기에서 다음 논리를 수행한다(설계 의사코드).
 
 ```c
-// COW 페이지 폴트 처리 (의사코드)
+// COW page fault handling (pseudocode)
 int
 cowfault(pagetable_t pagetable, uint64 va)
 {
@@ -383,35 +383,35 @@ cowfault(pagetable_t pagetable, uint64 va)
 
   va = PGROUNDDOWN(va);
 
-  // 1. PTE 찾기
+  // 1. Find the PTE
   pte = walk(pagetable, va, 0);
   if(pte == 0 || (*pte & PTE_V) == 0)
     return -1;
 
-  // 2. COW 페이지인지 검사
+  // 2. Check if it is a COW page
   if((*pte & PTE_COW) == 0)
-    return -1;  // COW가 아닌 페이지에 대한 쓰기 폴트는 실제 오류
+    return -1;  // Write fault on a non-COW page is a real error
 
   pa = PTE2PA(*pte);
   flags = PTE_FLAGS(*pte);
 
-  // 3. 참조 카운트 검사
+  // 3. Check reference count
   if(kgetrefcnt((void*)pa) == 1) {
-    // 이 물리 페이지를 쓰는 프로세스가 하나뿐이면 복사 불필요
-    // PTE 플래그만 수정: COW 제거, W 복원
+    // If this process is the only one using this physical page, no copy needed
+    // Just modify the PTE flags: remove COW, restore W
     *pte = PA2PTE(pa) | ((flags & ~PTE_COW) | PTE_W);
     return 0;
   }
 
-  // 4. 새 물리 페이지를 할당하고 복사
+  // 4. Allocate a new physical page and copy
   if((mem = kalloc()) == 0)
     return -1;
   memmove(mem, (char*)pa, PGSIZE);
 
-  // 5. PTE 갱신: 새 물리 주소, COW 제거, W 복원
+  // 5. Update PTE: new physical address, remove COW, restore W
   *pte = PA2PTE(mem) | ((flags & ~PTE_COW) | PTE_W);
 
-  // 6. 옛 물리 페이지의 참조 카운트 감소 (0이 되면 해제)
+  // 6. Decrement reference count of the old physical page (free if it reaches 0)
   kfree((void*)pa);
 
   return 0;
@@ -443,21 +443,21 @@ graph TD
 COW에서는 여러 프로세스가 물리 페이지 하나를 공유하므로, 그 페이지를 쓰는 프로세스가 더 이상 없을 때만 해제해야 한다. 이를 위해 **참조 카운트**가 필요하다.
 
 ```c
-// kernel/kalloc.c에 추가할 내용 (의사코드)
+// Content to add to kernel/kalloc.c (pseudocode)
 
 struct {
   struct spinlock lock;
-  int cnt[PHYSTOP / PGSIZE];  // 물리 페이지별 참조 카운트
+  int cnt[PHYSTOP / PGSIZE];  // Reference count for each physical page
 } refcnt;
 
-// 참조 카운트 증가
+// Increment reference count
 void krefpage(void *pa) {
   acquire(&refcnt.lock);
   refcnt.cnt[(uint64)pa / PGSIZE]++;
   release(&refcnt.lock);
 }
 
-// 참조 카운트 조회
+// Get reference count
 int kgetrefcnt(void *pa) {
   int cnt;
   acquire(&refcnt.lock);
@@ -466,16 +466,16 @@ int kgetrefcnt(void *pa) {
   return cnt;
 }
 
-// 수정한 kfree(): 참조 카운트가 0이 될 때만 실제로 해제
+// Modified kfree(): only actually free when reference count reaches 0
 void kfree(void *pa) {
   acquire(&refcnt.lock);
   refcnt.cnt[(uint64)pa / PGSIZE]--;
   if(refcnt.cnt[(uint64)pa / PGSIZE] > 0) {
     release(&refcnt.lock);
-    return;  // 아직 다른 프로세스가 사용 중
+    return;  // Still in use by another process
   }
   release(&refcnt.lock);
-  // ... 기존 해제 논리 ...
+  // ... existing free logic ...
 }
 ```
 
@@ -502,28 +502,28 @@ void kfree(void *pa) {
 `lab2_cow_concept.c`는 Linux와 macOS에서 `fork()` 뒤의 COW 동작을 관찰하는 프로그램이다. `mmap(MAP_PRIVATE | MAP_ANONYMOUS)`로 1024 × 4 KB = 4 MB를 할당해 채운 뒤 `fork()`하고, 자식이 읽기만 할 때와 쓸 때의 **마이너 페이지 폴트(minor page fault)** 횟수를 `getrusage()`로 비교한다. 마이너 페이지 폴트는 디스크 입출력 없이 처리되는 페이지 폴트로, COW 복사도 여기에 포함된다.
 
 ```c
-/* 영역 할당: MAP_PRIVATE이면 fork() 뒤 쓰기에서 COW 복사가 일어남 */
+/* Allocate the region: with MAP_PRIVATE, writes after fork() cause COW copies */
 region = mmap(NULL, REGION_SIZE, PROT_READ | PROT_WRITE,
               MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 for (i = 0; i < NUM_PAGES; i++)
-    region[i * PAGE_SIZE] = (char)('A' + (i % 26));   /* 모든 페이지에 쓰기 */
+    region[i * PAGE_SIZE] = (char)('A' + (i % 26));   /* write to every page */
 
 pid_t pid = fork();
 if (pid == 0) {
     long before_read = get_minor_faults();
     volatile char sum = 0;
     for (i = 0; i < NUM_PAGES; i++)
-        sum += region[i * PAGE_SIZE];                 /* 읽기만 */
+        sum += region[i * PAGE_SIZE];                 /* read only */
     long after_read = get_minor_faults();
 
     for (i = 0; i < NUM_PAGES; i++)
-        region[i * PAGE_SIZE] = 'Z';                  /* 쓰기 -> COW */
+        region[i * PAGE_SIZE] = 'Z';                  /* write -> COW */
     long after_write = get_minor_faults();
-    /* 두 구간의 fault 증가량 출력 */
+    /* print the fault increase of the two phases */
     exit(0);
 } else {
     wait(NULL);
-    /* 부모의 데이터가 그대로인지 검사 */
+    /* check that the parent's data is unchanged */
 }
 ```
 
@@ -587,16 +587,16 @@ Allocated region size: 1024 pages (4096 KB)
 
 ```c
   if(t == SBRK_EAGER || n < 0) {
-    if(growproc(n) < 0) {       // 즉시 할당
+    if(growproc(n) < 0) {       // Immediate allocation
       return -1;
     }
   } else {
-    // 지연 할당: 크기만 늘리고 물리 메모리는 할당하지 않음
+    // Lazy allocation: only increase size, do not allocate physical memory
     if(addr + n < addr)
       return -1;
     if(addr + n > TRAPFRAME)
       return -1;
-    myproc()->sz += n;          // 프로세스 크기만 변경
+    myproc()->sz += n;          // Only change the process size
   }
   return addr;
 ```
@@ -631,15 +631,15 @@ graph TD
 지연 할당된 영역을 해제할 때는 아직 물리 페이지가 할당되지 않은 PTE가 있을 수 있다.
 
 ```c
-// kernel/vm.c의 uvmunmap() (현재 구현)
+// uvmunmap() in kernel/vm.c (current implementation)
 void
 uvmunmap(pagetable_t pagetable, uint64 va, uint64 npages, int do_free)
 {
   // ...
   for(a = va; a < va + npages*PGSIZE; a += PGSIZE){
-    if((pte = walk(pagetable, a, 0)) == 0) // 리프 페이지 테이블 항목이 있는가?
+    if((pte = walk(pagetable, a, 0)) == 0) // leaf page table entry allocated?
       continue;
-    if((*pte & PTE_V) == 0)  // 물리 페이지가 할당되었는가?
+    if((*pte & PTE_V) == 0)  // has physical page been allocated?
       continue;
     // ...
   }
@@ -653,14 +653,14 @@ uvmunmap(pagetable_t pagetable, uint64 va, uint64 npages, int do_free)
 커널이 사용자 메모리에 접근할 때(`copyin()`, `copyout()`)도 지연 할당된 페이지를 만날 수 있다.
 
 ```c
-// kernel/vm.c의 copyout() (현재 구현)
+// copyout() in kernel/vm.c (current implementation)
 int
 copyout(pagetable_t pagetable, uint64 dstva, char *src, uint64 len)
 {
   // ...
   pa0 = walkaddr(pagetable, va0);
   if(pa0 == 0) {
-    if((pa0 = vmfault(pagetable, va0, 0)) == 0) {  // <-- 지연 할당 페이지 처리
+    if((pa0 = vmfault(pagetable, va0, 0)) == 0) {  // <-- handle lazy page
       return -1;
     }
   }
@@ -692,20 +692,20 @@ if(t == SBRK_EAGER || n < 0) {
 ### 4.6 전체 흐름
 
 ```text
-1. sbrk(n) 호출 (n > 0, SBRK_LAZY)
-   -> p->sz += n (크기만 변경, 물리 메모리 할당 없음)
+1. sbrk(n) called (n > 0, SBRK_LAZY)
+   -> p->sz += n (only change size, no physical memory allocation)
 
-2. 프로그램이 새로 늘린 영역에 접근
-   -> MMU: PTE 없음 -> store 또는 load page fault 발생
-   -> scause = 13 또는 15, stval = 폴트 주소
+2. Program accesses the newly grown region
+   -> MMU: no PTE -> store or load page fault occurs
+   -> scause = 13 or 15, stval = fault address
 
-3. usertrap() -> vmfault() 호출
-   -> va < p->sz 검사 (유효한 주소인지 확인)
-   -> ismapped() 검사 (아직 매핑되지 않았는지 확인)
+3. usertrap() -> vmfault() called
+   -> Check va < p->sz (verify it is a valid address)
+   -> Check ismapped() (confirm it is not yet mapped)
    -> kalloc() + memset(0) + mappages()
 
-4. usertrap()에서 사용자 모드로 복귀
-   -> 같은 명령어를 다시 실행 -> 이번에는 성공
+4. usertrap() returns to user mode
+   -> Re-execute same instruction -> succeeds this time
 ```
 
 *그림 7. 지연 할당의 전체 처리 흐름*
@@ -715,13 +715,13 @@ if(t == SBRK_EAGER || n < 0) {
 `lab3_lazy_concept.c`는 `mmap(MAP_PRIVATE | MAP_ANONYMOUS)`로 4 KB × 8192 = 32 MB를 요청한 뒤, 페이지를 실제로 접근할 때만 물리 메모리가 할당되는 모습을 관찰한다. 네 데모는 기본 동작, 드문드문한 접근, 할당 시간과 접근 시간, 새 페이지의 0 초기화를 차례로 확인한다.
 
 ```c
-long faults_after_mmap = get_minor_faults();   /* mmap 직후 */
+long faults_after_mmap = get_minor_faults();   /* right after mmap */
 
 for (i = 0; i < TOTAL_PAGES; i++) {
-    /* 각 페이지의 첫 바이트에 쓰기 -> 여기서 페이지 폴트 */
+    /* Write to the first byte of each page -> page fault occurs here */
     region[(size_t)i * PAGE_SIZE] = (char)(i & 0xFF);
 
-    if ((i + 1) % TOUCH_STEP == 0) {            /* 512페이지마다 출력 */
+    if ((i + 1) % TOUCH_STEP == 0) {            /* print every 512 pages */
         long cur_faults = get_minor_faults();
         printf("  %-20d  %-15ld  %-15ld\n", i + 1,
                cur_faults - faults_after_mmap, cur_faults - prev_faults);

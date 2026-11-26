@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **Last Updated:** 2026-11-04
+> **Last Updated:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 16, 17
 
@@ -246,13 +246,13 @@ void safe(char *input) {
 
 ```text
   ┌──────────────────┐
-  │  Return Address   │  ← (3) overwrite this → control the code flow
+  │  Return Address  │  ← (3) overwrite this → control the code flow
   ├──────────────────┤
-  │  Saved EBP        │  ← (2) frame pointer can be corrupted
+  │  Saved EBP       │  ← (2) frame pointer can be corrupted
   ├──────────────────┤
-  │  Local Variables  │  ← (2) adjacent variables overwritten
+  │  Local Variables │  ← (2) adjacent variables overwritten
   ├──────────────────┤
-  │  buffer[64]       │  ← (1) within the padding range: no effect
+  │  buffer[64]      │  ← (1) within the padding range: no effect
   └──────────────────┘
          ↑ overflow direction
 ```

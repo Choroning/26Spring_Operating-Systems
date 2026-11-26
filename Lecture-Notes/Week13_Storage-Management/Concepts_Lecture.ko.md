@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 11
 
@@ -104,14 +104,14 @@
 *그림 1. HDD의 이동 헤드 디스크 메커니즘*
 
 ```text
-    Platter 1  ──── Head 1 (위 표면)
-                ──── Head 2 (아래 표면)
+    Platter 1  ──── Head 1 (top surface)
+                ──── Head 2 (bottom surface)
     Platter 2  ──── Head 3
                 ──── Head 4
     Platter 3  ──── Head 5
                 ──── Head 6
          ↑
-       Spindle        ←── 디스크 암 (모든 head를 함께 이동)
+       Spindle        ←── Disk arm (moves all heads together)
 ```
 
 *그림 2. 플래터, 헤드, 스핀들, 디스크 암의 배치*
@@ -182,11 +182,11 @@ flowchart LR
 전형적인 분해는 다음과 같다.
 
 ```text
-  평균 seek time:             8 ms
-  평균 rotational latency:    4.17 ms
+  Average seek time:          8 ms
+  Average rotational latency: 4.17 ms
   Transfer time (4 KB):       ~0.01 ms
   ──────────────────────────────────
-  총 접근 시간:                ~12.18 ms
+  Total access time:          ~12.18 ms
 ```
 
 - 탐색 시간이 전체의 약 **66%** 를 차지한다.
@@ -257,9 +257,9 @@ NAND 플래시에는 단위와 속도가 크게 다른 세 가지 연산이 있�
 **Garbage Collection.** 드라이브가 무효(다시 쓰여 낡은) 페이지로 차면 GC 루틴이 다음처럼 동작한다.
 
 ```text
-  Block A: [Valid][Invalid][Invalid][Valid]    → 유효 페이지를 빼내 복사
-  Block B: [Valid][Valid][Valid][Free]          ← 여기로
-  Block A: [Erased]                             → 재사용 가능
+  Block A: [Valid][Invalid][Invalid][Valid]    → copy valid pages out
+  Block B: [Valid][Valid][Valid][Free]          ← into here
+  Block A: [Erased]                             → available for reuse
 ```
 
 *그림 5. 유효 페이지를 옮기고 블록을 소거하는 garbage collection*
@@ -273,11 +273,11 @@ GC는 대역폭을 소비하고 write amplification의 원인이 된다.
 **Wear leveling.** wear leveling이 없으면 자주 다시 쓰이는 핫(hot) 블록이 콜드(cold) 블록보다 훨씬 빨리 마모된다. 컨트롤러는 **소거를 모든 블록에 고르게 분산**한다.
 
 ```text
-  Wear leveling 없이:               Wear leveling 있음:
-  Block 0: ████████ (heavy)         Block 0: ████ (균등)
-  Block 1: █        (idle)          Block 1: ████ (균등)
-  Block 2: ██████   (heavy)         Block 2: ████ (균등)
-  Block 3: █        (idle)          Block 3: ████ (균등)
+  Without wear leveling:           With wear leveling:
+  Block 0: ████████ (heavy)        Block 0: ████ (balanced)
+  Block 1: █        (idle)         Block 1: ████ (balanced)
+  Block 2: ██████   (heavy)        Block 2: ████ (balanced)
+  Block 3: █        (idle)         Block 3: ████ (balanced)
 ```
 
 *그림 6. Wear leveling 유무에 따른 블록별 소거 횟수*
@@ -521,8 +521,8 @@ C-SCAN은 실린더를 **원형 리스트**로 취급하여 마지막 실린더�
 SCAN과 C-SCAN은 끝 근처에 요청이 없어도 디스크 끝까지 가므로 이동을 낭비한다. **LOOK**과 **C-LOOK**은 현재 방향에 남은 요청이 없으면 곧바로 방향을 바꾸거나 처음으로 순환한다.
 
 ```text
-  SCAN:    53 → 37 → 14 → [0] → 65 → …    (0까지 감)
-  LOOK:    53 → 37 → 14 →        65 → …   (마지막 요청 14에서 반전)
+  SCAN:    53 → 37 → 14 → [0] → 65 → …    (goes all the way to 0)
+  LOOK:    53 → 37 → 14 →        65 → …   (reverses at 14, the last request)
 
   C-SCAN:  53 → 65 → … → 183 → [199] → [0] → 14 → 37
   C-LOOK:  53 → 65 → … → 183 →               14 → 37
@@ -599,18 +599,18 @@ C-SCAN과 C-LOOK의 총 이동에는 끝에서 처음으로 돌아가는 귀환 
 *표 15. 오류 탐지와 정정 기법*
 
 ```text
-  Parity (짝수 패리티):
-  Data: 10110101 → 1 개수 = 5 (홀수)
-  Parity bit = 1  → 10110101 [1]   (총 1 개수가 짝수가 됨)
+  Parity (even parity):
+  Data: 10110101 → number of 1s = 5 (odd)
+  Parity bit = 1  → 10110101 [1]   (total 1s becomes even)
 
   ECC:
-  Data + 다중 check bits → 나쁜 비트 위치 재구성
-  Soft error: ECC로 정정 가능 → 복구 가능
-  Hard error: 정정 불가능한 너무 많은 나쁜 비트 → 데이터 손실
+  Data + multiple check bits → locates and corrects bad bit positions
+  Soft error: correctable by ECC → recoverable
+  Hard error: too many bad bits to correct → data loss
 
   CRC:
-  데이터를 다항식으로 취급; 고정 생성 다항식으로 나눈 나머지 저장
-  네트워크 프로토콜에서 가장 널리 사용
+  Treat data as polynomial; store remainder mod a fixed generator polynomial
+  Most widely used in network protocols
 ```
 
 현대 저장 장치는 섹터나 페이지 수준에서 오류를 자동으로 탐지하고 정정하는 **내장 ECC**를 가지고 있다.
@@ -696,7 +696,7 @@ flowchart LR
 - **ZFS**는 볼륨 관리와 파일 시스템을 한 계층으로 통합한다.
 
 ```text
-  물리 디스크
+  Physical disk
   ┌──────────┬──────────┬──────────┐
   │  Part 1  │  Part 2  │  Part 3  │
   │  (ext4)  │  (swap)  │  (ext4)  │
@@ -742,9 +742,9 @@ flowchart LR
 - 재매핑의 탐색 패널티를 최소화하기 위해 같은 실린더 안의 예비 섹터를 선호한다.
 
 ```text
-  LBA 87 요청 → 컨트롤러 ECC 확인 → 불량 sector!
-  → 예비 sector로 자동 리디렉트
-  → 미래의 모든 LBA 87 요청이 예비로 매핑
+  LBA 87 request → controller checks ECC → BAD sector!
+  → Automatically redirected to spare sector
+  → All future LBA 87 requests map to the spare
 ```
 
 *그림 21. Sector sparing으로 불량 섹터를 예비 섹터에 매핑하는 흐름*
@@ -790,11 +790,11 @@ graph LR
 **Linux**는 두 방식을 모두 지원하며, 여러 스왑 공간을 여러 디스크에 분산하여 I/O 대역폭을 높일 수 있다.
 
 ```bash
-# swap 파티션 생성 및 활성화
+# Create and activate a swap partition
 mkswap /dev/sda2
 swapon /dev/sda2
 
-# swap 파일 생성 및 활성화
+# Create and activate a swap file
 dd if=/dev/zero of=/swapfile bs=1M count=4096
 mkswap /swapfile
 swapon /swapfile
@@ -938,7 +938,7 @@ RAID 레벨은 세 가지 기법을 섞어 쓴다.
 
 ```text
   Striping:   [A1][A2][A3][A4]  →  Disk0[A1]  Disk1[A2]  Disk2[A3]  Disk3[A4]
-  Mirroring:  [A1]              →  Disk0[A1]  Disk1[A1]   (동일 사본)
+  Mirroring:  [A1]              →  Disk0[A1]  Disk1[A1]   (identical copy)
   Parity:     [A1][A2][P]       →  Disk0[A1]  Disk1[A2]  Disk2[A1 XOR A2]
 ```
 
@@ -1025,7 +1025,7 @@ $$
   │  A1  │  │  A1  │  │  A3  │  │  A3  │
   │  A2  │  │  A2  │  │  A4  │  │  A4  │
   └──────┘  └──────┘  └──────┘  └──────┘
-   미러 쌍 1            미러 쌍 2
+   mirror pair 1       mirror pair 2
 ```
 
 *그림 29. 미러 쌍 두 개로 이루어진 RAID 1의 블록 배치*
@@ -1214,7 +1214,7 @@ FCFS, SCAN, C-SCAN, LOOK, C-LOOK을 Python으로 구현하여 표준 요청 큐�
 
 ```python
 def fcfs(requests, head):
-    """FCFS: 도착 순서대로 요청 처리"""
+    """FCFS: process requests in arrival order"""
     sequence = [head]
     total = 0
     current = head
@@ -1227,7 +1227,7 @@ def fcfs(requests, head):
 
 ```python
 def scan(requests, head, disk_size, direction="up"):
-    """SCAN: 한 방향 끝까지, 그 다음 반전"""
+    """SCAN: one direction to the end, then reverse"""
     sequence = [head]
     total = 0
     current = head
@@ -1244,7 +1244,7 @@ def scan(requests, head, disk_size, direction="up"):
 
 ```python
 def c_scan(requests, head, disk_size):
-    """C-SCAN: 한 방향만 서비스, 시작으로 wrap"""
+    """C-SCAN: service one direction, wrap to start"""
     sequence = [head]; total = 0; current = head
     left  = sorted(r for r in requests if r < head)
     right = sorted(r for r in requests if r >= head)

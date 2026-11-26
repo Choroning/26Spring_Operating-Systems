@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 16, 17
 
@@ -186,11 +186,11 @@
 **로그인 에뮬레이터 공격 시나리오:**
 
 ```text
-  1. 공격자가 가짜 로그인 화면을 띄워 둠
-  2. 피해자가 로그인 시도 → "비밀번호 오류" 메시지 표시
-  3. 실제로는 ID/PW가 공격자에게 전송됨
-  4. 가짜 프로그램이 종료되고 진짜 로그인 프롬프트가 나타남
-  5. 피해자는 "오타였나" 생각하고 다시 로그인 (정상 성공)
+  1. The attacker leaves a fake login screen running
+  2. The victim attempts to log in → "Password error" message is shown
+  3. In reality, the ID/PW are sent to the attacker
+  4. The fake program exits and the real login prompt appears
+  5. The victim thinks "it was a typo" and logs in again (succeeds normally)
 ```
 
 **방어:**
@@ -203,10 +203,10 @@
 **랜섬웨어 동작:**
 
 ```text
-  1. 멀웨어 감염 (피싱 이메일, 취약 서비스 등)
-  2. 강력한 암호화 알고리즘으로 시스템의 파일 암호화
-  3. 복호화 키 대가로 금전(암호화폐) 요구
-  4. 지불 후에도 키를 받는다는 보장 없음
+  1. Malware infection (phishing emails, vulnerable services, etc.)
+  2. Encrypts files on the system using a strong encryption algorithm
+  3. Demands payment (cryptocurrency) in exchange for the decryption key
+  4. No guarantee of receiving the key even after payment
 ```
 
 **최소 권한 원칙(Principle of Least Privilege):**
@@ -227,13 +227,13 @@
 
 void vulnerable(char *input) {
     char buffer[BUFFER_SIZE];
-    strcpy(buffer, input);   // 길이 검사 없음 → 오버플로 가능
+    strcpy(buffer, input);   // No length check → overflow possible
 }
 
-// 안전한 버전
+// Safe version
 void safe(char *input) {
     char buffer[BUFFER_SIZE];
-    strncpy(buffer, input, sizeof(buffer) - 1);  // 길이 제한
+    strncpy(buffer, input, sizeof(buffer) - 1);  // Length limited
     buffer[sizeof(buffer) - 1] = '\0';
 }
 ```
@@ -246,15 +246,15 @@ void safe(char *input) {
 
 ```text
   ┌──────────────────┐
-  │  Return Address   │  ← (3) 덮어쓰면 코드 흐름 장악
+  │  Return Address  │  ← (3) overwrite this → control the code flow
   ├──────────────────┤
-  │  Saved EBP        │  ← (2) 프레임 포인터 손상 가능
+  │  Saved EBP       │  ← (2) frame pointer can be corrupted
   ├──────────────────┤
-  │  지역 변수        │  ← (2) 인접 변수 덮어쓰기
+  │  Local Variables │  ← (2) adjacent variables overwritten
   ├──────────────────┤
-  │  buffer[64]       │  ← (1) 패딩 범위 내: 영향 없음
+  │  buffer[64]      │  ← (1) within the padding range: no effect
   └──────────────────┘
-         ↑ 오버플로 방향
+         ↑ overflow direction
 ```
 
 *그림 2. 버퍼 오버플로 시 스택 프레임의 구조와 덮어쓰기 범위*
@@ -272,7 +272,7 @@ void safe(char *input) {
 
 ```c
 void exploit(void) {
-    execl("/bin/sh", "/bin/sh", NULL);   // 셸 생성
+    execl("/bin/sh", "/bin/sh", NULL);   // Spawn a shell
 }
 ```
 
@@ -297,12 +297,12 @@ void exploit(void) {
 사용자 입력에 SQL 문을 삽입해 데이터베이스를 조작하는 공격이다.
 
 ```text
-  정상 입력:    username = "alice"
-  SQL 쿼리:     SELECT * FROM users WHERE name = 'alice'
+  Normal input:     username = "alice"
+  SQL query:        SELECT * FROM users WHERE name = 'alice'
 
-  악의적 입력:  username = "' OR '1'='1"
-  SQL 쿼리:     SELECT * FROM users WHERE name = '' OR '1'='1'
-  → 모든 레코드 반환 (인증 우회)
+  Malicious input:  username = "' OR '1'='1"
+  SQL query:        SELECT * FROM users WHERE name = '' OR '1'='1'
+  → All records are returned (authentication bypass)
 ```
 
 **방어:**
@@ -311,10 +311,10 @@ void exploit(void) {
 - DB 계정에 최소 권한을 부여한다.
 
 ```java
-// 안전한 방식 (Prepared Statement)
+// Safe approach (Prepared Statement)
 PreparedStatement stmt = conn.prepareStatement(
     "SELECT * FROM users WHERE name = ?");
-stmt.setString(1, username);  // 자동 이스케이프
+stmt.setString(1, username);  // Automatic escaping
 ```
 
 ### 2.7 바이러스
@@ -421,10 +421,10 @@ sequenceDiagram
 - 보안 관리자도 서비스 점검(audit)에 사용한다.
 
 ```text
-  공격자 → 포트 21 (FTP)    → 무응답 (닫힘)
-  공격자 → 포트 22 (SSH)    → 응답 (열림!) → 버전 확인
-  공격자 → 포트 80 (HTTP)   → 응답 (열림!) → 웹 서버 식별
-  공격자 → 포트 443 (HTTPS) → 응답 (열림!)
+  Attacker → Port 21 (FTP)     → No response (closed)
+  Attacker → Port 22 (SSH)     → Response (open!) → check version
+  Attacker → Port 80 (HTTP)    → Response (open!) → identify web server
+  Attacker → Port 443 (HTTPS)  → Response (open!)
   ...
 ```
 
@@ -506,8 +506,8 @@ flowchart LR
 ```text
   p=7, q=13 → N=91, (p-1)(q-1)=72
   ke=5, kd=29   (5×29 mod 72 = 1)
-  암호화: 69^5  mod 91 = 62
-  복호화: 62^29 mod 91 = 69
+  Encryption: 69^5  mod 91 = 62
+  Decryption: 62^29 mod 91 = 69
 ```
 
 > **핵심:** RSA의 안전성은 **큰 합성수의 소인수분해가 어렵다**는 가정에 기댄다. $N$은 공개되지만 $p, q$를 모르면 $kd$를 계산할 수 없다.
@@ -529,10 +529,10 @@ flowchart LR
 **실전 사용(하이브리드 암호):**
 
 ```text
-  1. 비대칭 암호로 대칭 키를 안전하게 교환
-  2. 이후 통신은 (성능 좋은) 대칭 암호 사용
+  1. Exchange a symmetric key securely using asymmetric encryption
+  2. Subsequent communication uses (faster) symmetric encryption
 
-  [RSA로 AES 키 교환] → [AES로 데이터 암복호화]
+  [Exchange AES key via RSA] → [Encrypt/decrypt data via AES]
 ```
 
 *그림 9. 하이브리드 암호의 두 단계*
@@ -567,8 +567,8 @@ flowchart LR
 **평문 비밀번호** 대신 해시값을 저장한다.
 
 ```text
-  등록: password → H(password) → 해시를 DB에 저장
-  인증: 입력 → H(입력) → 저장된 해시와 비교
+  Registration:   password → H(password) → store hash in DB
+  Authentication: input → H(input) → compare with stored hash
 ```
 
 *그림 10. 해시를 이용한 비밀번호 등록과 인증*
@@ -576,10 +576,10 @@ flowchart LR
 **Salt:** 보안을 강화하기 위해 해시하기 전에 비밀번호에 덧붙이는 무작위 값이다.
 
 ```text
-  salt 없음:  H("password123") → abc123...  (같은 비밀번호 = 같은 해시)
-  salt 사용:  H("password123" + "x7k9") → def456...
-              H("password123" + "m2p5") → ghi789...
-              (같은 비밀번호라도 salt가 다르면 다른 해시)
+  Without salt:  H("password123") → abc123...  (same password = same hash)
+  With salt:     H("password123" + "x7k9") → def456...
+                 H("password123" + "m2p5") → ghi789...
+                 (same password, different salts → different hashes)
 ```
 
 - **사전 공격(Dictionary Attack) 방지:** salt가 있으면 모든 사전 단어를 *salt 조합마다* 다시 해시해야 하므로 미리 계산한 rainbow table이 무력화된다.
@@ -592,8 +592,8 @@ flowchart LR
 - 공개키 암호를 **역으로** 사용한다. 개인키로 서명하고 공개키로 검증한다.
 
 ```text
-  서명 생성:  signature = H(m)^ks mod N      (개인키 ks로 서명)
-  서명 검증:  H(m) =? signature^kv mod N      (공개키 kv로 검증)
+  Signature creation:     signature = H(m)^ks mod N      (sign with private key ks)
+  Signature verification: H(m) =? signature^kv mod N      (verify with public key kv)
 ```
 
 **MAC (Message Authentication Code):**
@@ -609,12 +609,12 @@ flowchart LR
 **인증 기관(CA, Certificate Authority)** 이 공개키의 소유자를 보증하는 전자 문서이다.
 
 ```text
-  인증서:
+  Certificate:
     Subject:    www.example.com
-    Public Key: [RSA 2048-bit 키]
-    Issuer:     신뢰된 CA
+    Public Key: [RSA 2048-bit key]
+    Issuer:     Trusted CA
     Validity:   2025-01-01 ~ 2026-12-31
-    Signature:  [CA의 개인키로 서명]
+    Signature:  [Signed with CA's private key]
 ```
 
 *그림 11. 디지털 인증서의 구성 예*
@@ -666,15 +666,15 @@ sequenceDiagram
 **비대칭 암호의 공개키 분배 문제:**
 
 ```text
-  공개키에 대한 중간자 공격:
+  Man-in-the-Middle on a public key:
 
-  Alice ──→ [공개키 요청] ──→ Bob
-                  ↑
-           Mallory가 자신의
-           공개키를 대신 보냄
+  Alice ──→ [Request public key] ──→ Bob
+                     ↑
+              Mallory sends her
+              own public key instead
 
-  Alice가 Mallory의 공개키로 암호화
-  → Mallory가 복호화 후 Bob의 공개키로 재암호화해 전달
+  Alice encrypts with Mallory's public key
+  → Mallory decrypts, re-encrypts with Bob's public key, and forwards
 ```
 
 *그림 14. 공개키에 대한 중간자 공격*
@@ -726,11 +726,11 @@ sequenceDiagram
 **OTP (One-Time Password):** 한 번만 사용할 수 있는 비밀번호로, sniffing과 replay 공격을 막는다.
 
 ```text
-  Challenge-Response 방식:
-  1. 서버 → 클라이언트: challenge(ch) 전송
-  2. 클라이언트: H(password, ch) 계산 → authenticator 전송
-  3. 서버: 동일 계산 수행 → 결과 비교
-  → 매번 challenge가 달라 authenticator도 매번 다름
+  Challenge-Response method:
+  1. Server → Client: send challenge (ch)
+  2. Client: compute H(password, ch) → send authenticator
+  3. Server: perform the same computation → compare results
+  → Different challenge each time, so the authenticator differs each time
 ```
 
 **OTP 구현 방법:**
@@ -746,12 +746,12 @@ sequenceDiagram
 둘 이상의 인증 요소를 결합해 보안을 강화한다.
 
 ```text
-  단일 요소:  비밀번호만 → 취약
+  Single factor:  Password only → vulnerable
 
-  2FA 예:     비밀번호(지식) + OTP(소유)
-              비밀번호(지식) + 지문(생체)
+  2FA examples:   Password (knowledge) + OTP (possession)
+                  Password (knowledge) + Fingerprint (biometrics)
 
-  3FA 예:     비밀번호(지식) + 스마트카드(소유) + 안면 인식(생체)
+  3FA example:    Password (knowledge) + Smart card (possession) + Facial recognition (biometrics)
 ```
 
 | 인증 수준  | 요소 수 | 보안 강도 | 사용 사례        |
@@ -824,13 +824,13 @@ flowchart LR
 **Need-to-Know:** 프로세스는 *현재 작업*에 필요한 자원에만 접근할 수 있어야 한다.
 
 ```text
-  프로세스 P가 프로시저 A()를 호출할 때:
-  - A()는 자신의 지역 변수와 전달된 매개변수에만 접근 가능
-  - 프로세스 P의 다른 변수에는 접근 불가
+  When Process P calls Procedure A():
+  - A() can only access its local variables and passed parameters
+  - It cannot access other variables of Process P
 
-  프로세스 P가 컴파일러를 호출할 때:
-  - 컴파일러는 관련 파일(소스, 출력 파일 등)에만 접근 가능
-  - 임의의 파일에는 접근 불가
+  When Process P invokes the Compiler:
+  - The Compiler can only access related files (source, output, etc.)
+  - It cannot access arbitrary files
 ```
 
 | 개념            | 역할                                |
@@ -1054,13 +1054,13 @@ flowchart TD
 ACL과 Capability List의 **절충안**이다.
 
 ```text
-  각 객체에 Lock(비트 패턴) 부여:
+  Assign a Lock (bit pattern) to each object:
     File1: Lock = [1010]
     File2: Lock = [0110]
 
-  각 도메인에 Key(비트 패턴) 부여:
-    D1: Key = [1010]  → File1의 Lock과 일치 → 접근 허용
-    D2: Key = [0110]  → File2의 Lock과 일치 → 접근 허용
+  Assign a Key (bit pattern) to each domain:
+    D1: Key = [1010]  → matches File1's Lock → access granted
+    D2: Key = [0110]  → matches File2's Lock → access granted
 ```
 
 - Key가 Lock과 일치하면 접근을 허용한다.
@@ -1178,12 +1178,12 @@ MAC의 핵심은 **레이블(security label)** 이다.
 - 정책이 레이블 사이의 접근 허용과 거부를 결정한다.
 
 ```text
-  보안 등급:  Unclassified < Secret < Top Secret
+  Security levels:  Unclassified < Secret < Top Secret
 
-  "Secret" 사용자:
-    ✓ "Unclassified" 파일 접근 가능
-    ✓ "Secret" 파일 접근 가능
-    ✗ "Top Secret" 파일 접근 불가 (존재조차 볼 수 없음)
+  "Secret" user:
+    ✓ Can access "Unclassified" files
+    ✓ Can access "Secret" files
+    ✗ Cannot access "Top Secret" files (cannot even see they exist)
 ```
 
 **SELinux (Security-Enhanced Linux):**
@@ -1198,14 +1198,14 @@ MAC의 핵심은 **레이블(security label)** 이다.
 root 권한을 세분화하여 프로세스에 **필요한 권한**만 부여한다.
 
 ```text
-  전통적 UNIX:  root = 모든 권한 (all-or-nothing)
+  Traditional UNIX:  root = all privileges (all-or-nothing)
 
   Linux Capabilities:
-    CAP_NET_BIND_SERVICE  → 1024 미만 포트에 bind
-    CAP_SYS_ADMIN         → 시스템 관리 작업
-    CAP_DAC_OVERRIDE      → 파일 접근 제어 무시
-    CAP_NET_RAW           → raw 소켓 사용
-    ... (비트마스크로 관리)
+    CAP_NET_BIND_SERVICE  → bind to ports below 1024
+    CAP_SYS_ADMIN         → system administration tasks
+    CAP_DAC_OVERRIDE      → override file access controls
+    CAP_NET_RAW           → use raw sockets
+    ... (managed as bitmasks)
 ```
 
 **세 가지 비트마스크:**
@@ -1248,13 +1248,13 @@ root 권한을 세분화하여 프로세스에 **필요한 권한**만 부여한
 
 ```scheme
 (version 1)
-(deny default)                              ; 기본적으로 모든 동작 거부
-(allow file-chroot)                         ; chroot 허용
-(allow file-read-metadata (literal "/var")) ; /var 메타데이터 읽기 허용
-(allow sysctl-read)                         ; sysctl 읽기 허용
+(deny default)                              ; Deny all operations by default
+(allow file-chroot)                         ; Allow chroot
+(allow file-read-metadata (literal "/var")) ; Allow reading /var metadata
+(allow sysctl-read)                         ; Allow sysctl reads
 (allow mach-per-user-lookup)
 (allow mach-lookup
-  (global-name "com.apple.system.logger"))  ; logger 서비스 접근만 허용
+  (global-name "com.apple.system.logger"))  ; Allow access only to logger service
 ```
 
 **SECCOMP-BPF**(Linux):
@@ -1306,14 +1306,14 @@ macOS 10.11에 도입된 **시스템 보호 메커니즘**이다.
 - 시스템 바이너리의 디버깅과 변조를 막는다.
 
 ```text
-  전통적 UNIX:
-    root → 모든 파일 접근/수정 가능
+  Traditional UNIX:
+    root → can access/modify all files
 
-  SIP 적용:
-    root → 다른 사용자 파일 관리 가능
-           프로그램 설치/제거 가능
-           ✗ 시스템 파일 수정 불가
-           ✗ 커널 확장 변조 불가
+  With SIP:
+    root → can manage other users' files
+           can install/remove programs
+           ✗ cannot modify system files
+           ✗ cannot tamper with kernel extensions
 ```
 
 - SIP는 부팅 시 모든 프로세스에 강제 적용된다.
@@ -1359,7 +1359,7 @@ class AccessMatrix:
 
 ```python
 class ACL:
-    """열(객체) 기반: 객체별 (도메인, 권한) 리스트"""
+    """Column (object) based: (domain, rights) list per object"""
     def __init__(self):
         self.acl = {}  # {object: {domain: set(rights)}}
 
@@ -1375,7 +1375,7 @@ class ACL:
 
 
 class CapabilityList:
-    """행(도메인) 기반: 도메인별 (객체, 권한) 리스트"""
+    """Row (domain) based: (object, rights) list per domain"""
     def __init__(self):
         self.caps = {}  # {domain: {object: set(rights)}}
 
@@ -1423,7 +1423,7 @@ class RBAC:
 **시뮬레이션:**
 
 ```python
-# 접근 행렬 테스트
+# Access Matrix test
 am = AccessMatrix()
 am.add_right("D1", "File1", "read")
 am.add_right("D1", "File2", "read")
@@ -1434,7 +1434,7 @@ am.add_right("D2", "Printer", "write")
 print(am.check_access("D1", "File2", "write"))   # True
 print(am.check_access("D2", "File2", "write"))   # False
 
-# RBAC 테스트
+# RBAC test
 rbac = RBAC()
 rbac.add_role("admin")
 rbac.add_role("editor")

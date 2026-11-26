@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lab.md) | [한국어](Concepts_Lab.ko.md)
 
-> **최종 수정일:** 2026-11-19
+> **최종 수정일:** 2026-11-27
 
 > **학습 목표:**
 > 1. xv6 소스 코드 구조를 탐색할 수 있다
@@ -84,7 +84,7 @@ sudo apt install -y git build-essential \
 #### Windows (WSL2)
 
 ```powershell
-# PowerShell (관리자 권한):
+# PowerShell (administrator):
 wsl --install -d Ubuntu
 ```
 
@@ -140,12 +140,12 @@ xv6 셸에서 `ls`, `echo hello`를 실행해 본다.
 
 **TOOLPREFIX**: 자동 감지가 실패할 경우 다음과 같이 지정한다:
 ```bash
-# 설치된 도구 확인:
+# Check installed tools:
 ls /usr/bin/riscv64-*
 
-# 명시적으로 설정:
+# Set explicitly:
 make TOOLPREFIX=riscv64-linux-gnu- qemu
-# 또는 macOS의 경우:
+# Or for macOS:
 make TOOLPREFIX=riscv64-elf- qemu
 ```
 
@@ -272,21 +272,21 @@ stateDiagram-v2
 struct proc {
   struct spinlock lock;
   enum procstate state;        // UNUSED → USED → RUNNABLE → RUNNING → ZOMBIE
-  void *chan;                  // 슬립 채널 (SLEEPING 상태일 때)
-  int killed;                  // 대기 중인 킬 시그널
-  int xstate;                  // 부모에게 전달할 종료 상태
-  int pid;                     // 프로세스 ID
+  void *chan;                  // Sleep channel (when in SLEEPING state)
+  int killed;                  // Pending kill signal
+  int xstate;                  // Exit status to pass to parent
+  int pid;                     // Process ID
 
-  struct proc *parent;         // 부모 프로세스 (wait_lock으로 보호됨)
+  struct proc *parent;         // Parent process (protected by wait_lock)
 
-  uint64 kstack;               // 커널 스택 가상 주소
-  uint64 sz;                   // 프로세스 메모리 크기 (바이트)
-  pagetable_t pagetable;       // 유저 페이지 테이블(Page Table, 아래 참고)
-  struct trapframe *trapframe; // 저장된 유저 레지스터 (trampoline.S에서 사용)
-  struct context context;      // 저장된 커널 레지스터 (swtch.S에서 사용)
-  struct file *ofile[NOFILE];  // 열린 파일 디스크립터
-  struct inode *cwd;           // 현재 작업 디렉토리
-  char name[16];               // 프로세스 이름 (디버깅용)
+  uint64 kstack;               // Kernel stack virtual address
+  uint64 sz;                   // Process memory size (bytes)
+  pagetable_t pagetable;       // User page table (see note below)
+  struct trapframe *trapframe; // Saved user registers (used by trampoline.S)
+  struct context context;      // Saved kernel registers (used by swtch.S)
+  struct file *ofile[NOFILE];  // Open file descriptors
+  struct inode *cwd;           // Current working directory
+  char name[16];               // Process name (for debugging)
 };
 ```
 
@@ -319,20 +319,20 @@ struct proc {
 ## 6. 실습 4: fork() 구현 심층 분석
 
 ```text
-  1. allocproc()         ── 새 프로세스 슬롯, pid, kstack*, 트랩프레임 확보
+  1. allocproc()         ── Secure new process slot, pid, kstack*, trapframe
          │
-  2. uvmcopy()           ── 부모의 페이지 테이블 + 메모리 복사
+  2. uvmcopy()           ── Copy parent's page table + memory
          │
-  3. 트랩프레임 복사         ── 자식도 fork()에서 리턴
+  3. Copy trapframe      ── Child also returns from fork()
          │
-  4. a0 = 0 설정          ── 자식은 fork() 반환값이 0
+  4. Set a0 = 0          ── Child's fork() return value is 0
          │
-  5. ofile[] 복사         ── 열린 파일 디스크립터 공유
+  5. Copy ofile[]        ── Share open file descriptors
          │
-  6. parent 설정,         ── 자식이 실행 가능 상태
+  6. Set parent,         ── Child becomes runnable
      state = RUNNABLE
          │
-  7. 부모에게 자식 PID      ── 반환
+  7. Return child PID    ── To the parent
 ```
 
 *그림 4. xv6 fork() 구현의 단계*
@@ -388,9 +388,9 @@ struct proc {
 fork()에서 자식의 `trapframe->a0 = 0`으로 설정하는 것은, 자식이 커널에서 유저 모드로 복귀할 때 `a0`(반환값 레지스터)에서 0을 읽게 하여 자신이 자식임을 인식하게 하는 메커니즘이다. RISC-V에서 `a0`는 함수 반환값을 전달하는 레지스터이므로, 부모의 `a0`에는 자식 PID가, 자식의 `a0`에는 0이 들어가 동일한 코드가 두 프로세스에서 서로 다른 값을 반환하게 된다.
 
 ```text
-  실습에서 탐색한 내용:
+  What this lab explored:
 
-  소스 구조 ──▶ 시스템 콜 경로 ──▶ struct proc 생명주기 ──▶ fork() 구현
+  Source structure ──▶ System call path ──▶ struct proc lifecycle ──▶ fork() implementation
 ```
 
 *그림 5. 실습에서 탐색한 내용의 흐름*

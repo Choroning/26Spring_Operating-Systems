@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 6, 7
 
@@ -110,7 +110,7 @@ T1: producer  register1 = register1+1  {register1 = 6}
 T2: consumer  register2 = count        {register2 = 5}
 T3: consumer  register2 = register2-1  {register2 = 4}
 T4: producer  count = register1        {count = 6}
-T5: consumer  count = register2        {count = 4}  ← 잘못된 값!
+T5: consumer  count = register2        {count = 4}  ← incorrect!
 ```
 
 *그림 1. 생산자와 소비자의 인터리빙으로 갱신 하나를 잃는 실행 순서*
@@ -180,22 +180,22 @@ while (true) {
 Peterson의 해법은 **두 프로세스(P0, P1)** 를 위한 임계 구역 문제의 고전적인 **소프트웨어 전용** 해법이다. 다음 두 공유 변수를 사용한다.
 
 ```c
-int     turn;       /* 누구의 차례인지 */
-boolean flag[2];    /* flag[i] = true 이면 프로세스 i가 들어가고 싶어 함 */
+int     turn;       /* whose turn it is to enter */
+boolean flag[2];    /* flag[i] = true means process i wants to enter */
 ```
 
 각 프로세스 Pi(상대는 Pj, `j = 1 - i`)는 다음을 실행한다.
 
 ```c
 while (true) {
-    flag[i] = true;        /* 들어가고 싶다고 알림 */
-    turn = j;              /* 양보: 너 먼저 */
+    flag[i] = true;        /* announce: I want in */
+    turn = j;              /* yield: it's your turn */
     while (flag[j] && turn == j)
-        ;                  /* 상대도 들어가려 하고, 상대 차례라면 대기 */
+        ;                  /* wait while the other wants in AND it's their turn */
 
     /* critical section */
 
-    flag[i] = false;       /* 끝났음을 알림 */
+    flag[i] = false;       /* I am done */
 
     /* remainder section */
 }
@@ -218,12 +218,12 @@ while (true) {
 Peterson 해법의 정확성 증명은 명령이 **프로그램 순서대로** 실행되고 쓰기가 다른 CPU에 즉시 보인다고 가정한다. **현대 프로세서와 컴파일러는 두 가정을 모두 위반한다.** 성능을 위해 독립적인 load/store를 일상적으로 **재배열**하고, 쓰기가 코어별 쓰기 버퍼에 잠시 머문 뒤에야 전역적으로 보이기도 한다.
 
 ```text
-/* Peterson 진입 구역 */
-flag[i] = true;     /* ① */
-turn = j;           /* ② */
+/* Peterson's entry section */
+flag[i] = true;     /* (1) */
+turn = j;           /* (2) */
 ```
 
-CPU가 ②를 ①보다 먼저 실행하면 두 프로세스 모두 진입 검사를 통과해 임계 구역에 동시에 들어갈 수 있다. 즉 **상호 배제가 깨진다**. 두 쓰기는 서로 무관한 메모리를 다루므로 컴파일러의 재배열도 같은 효과를 낳을 수 있다.
+CPU가 (2)를 (1)보다 먼저 실행하면 두 프로세스 모두 진입 검사를 통과해 임계 구역에 동시에 들어갈 수 있다. 즉 **상호 배제가 깨진다**. 두 쓰기는 서로 무관한 메모리를 다루므로 컴파일러의 재배열도 같은 효과를 낳을 수 있다.
 
 ![그림 2. Peterson 해법에서 명령어 재배열의 효과](../../images/Week09_Peterson-Reorder.png)
 
@@ -255,7 +255,7 @@ CPU가 ②를 ①보다 먼저 실행하면 두 프로세스 모두 진입 검�
 while (!flag)                        x = 100;
     ;                                memory_barrier();
 memory_barrier();                    flag = true;
-print x;  /* 반드시 100을 출력 */
+print x;  /* guaranteed to print 100 */
 ```
 
 배리어가 없으면 Thread 2의 `x` 쓰기가 `flag` 쓰기보다 **늦게** 보일 수 있고, 그러면 Thread 1은 `flag == true`인데 `x == 0`인 상태를 볼 수도 있다. 배리어는 프로그램 순서가 전역적으로도 유지되도록 강제한다.
@@ -273,7 +273,7 @@ print x;  /* 반드시 100을 출력 */
 boolean test_and_set(boolean *target) {
     boolean rv = *target;
     *target = true;
-    return rv;             /* 이전 값 */
+    return rv;             /* old value */
 }
 ```
 
@@ -282,7 +282,7 @@ boolean test_and_set(boolean *target) {
 ```c
 do {
     while (test_and_set(&lock))
-        ;                  /* 반환된 이전 값이 false일 때까지 바쁜 대기 */
+        ;                  /* busy wait until the returned old value is false */
 
     /* critical section */
 
@@ -303,7 +303,7 @@ int compare_and_swap(int *value, int expected, int new_value) {
     int temp = *value;
     if (*value == expected)
         *value = new_value;
-    return temp;           /* 항상 원래 값을 반환 */
+    return temp;           /* always returns the original value */
 }
 ```
 
@@ -312,7 +312,7 @@ int compare_and_swap(int *value, int expected, int new_value) {
 ```c
 while (true) {
     while (compare_and_swap(&lock, 0, 1) != 0)
-        ;                  /* lock이 0이 될 때까지 스핀 */
+        ;                  /* spin until lock was 0 */
 
     /* critical section */
 
@@ -332,25 +332,25 @@ while (true) {
 위의 단순한 CAS 스핀 락은 상호 배제는 보장하지만 **한정 대기는 보장하지 않는다**. 운 나쁜 스레드가 계속 락을 빼앗길 수 있기 때문이다. 다음 확장은 `waiting[]` 플래그 배열을 사용하여, 모든 요청자가 다른 스레드의 임계 구역 진입을 최대 `n - 1`회 본 뒤에는 처리되도록 보장한다.
 
 ```c
-/* 공유: boolean waiting[n] = {false}, int lock = 0 */
+/* Shared: boolean waiting[n] = {false}, int lock = 0 */
 
 while (true) {
-    waiting[i] = true;                          /* 대기 중임을 표시 */
+    waiting[i] = true;                          /* I am waiting */
     key = 1;
     while (waiting[i] && key == 1)
-        key = compare_and_swap(&lock, 0, 1);    /* 락 시도 */
+        key = compare_and_swap(&lock, 0, 1);    /* try to grab lock */
     waiting[i] = false;
 
     /* critical section */
 
     j = (i + 1) % n;
     while ((j != i) && !waiting[j])
-        j = (j + 1) % n;                        /* 다음 대기자 탐색 */
+        j = (j + 1) % n;                        /* find next waiter */
 
     if (j == i)
-        lock = 0;                               /* 대기자 없음 */
+        lock = 0;                               /* nobody waiting */
     else
-        waiting[j] = false;                     /* 다음 대기자에게 락 양도 */
+        waiting[j] = false;                     /* hand the lock to next */
 
     /* remainder section */
 }
@@ -403,7 +403,7 @@ int val = atomic_read(&counter);        /* val     = 12 */
 ```c
 acquire() {
     while (!available)
-        ;                  /* 바쁜 대기 */
+        ;                  /* busy wait */
     available = false;
 }
 
@@ -470,7 +470,7 @@ release(lock);
 ```c
 wait(S) {
     while (S <= 0)
-        ;          /* 바쁜 대기 */
+        ;          /* busy wait */
     S--;
 }
 ```
@@ -518,21 +518,21 @@ P1:                           P2:
 ```c
 typedef struct {
     int value;
-    struct process *list;     /* 대기 큐 */
+    struct process *list;     /* waiting queue */
 } semaphore;
 
 wait(semaphore *S) {
     S->value--;
     if (S->value < 0) {
-        /* 이 프로세스를 S->list에 enqueue */
-        sleep();              /* 깨워질 때까지 블록 */
+        /* enqueue this process on S->list */
+        sleep();              /* block until woken */
     }
 }
 
 signal(semaphore *S) {
     S->value++;
     if (S->value <= 0) {
-        /* S->list에서 어떤 프로세스 P를 dequeue */
+        /* dequeue some process P from S->list */
         wakeup(P);
     }
 }
@@ -578,7 +578,7 @@ signal(semaphore *S) {
 
 ```text
 monitor monitor_name {
-    /* 공유 변수 선언 (private) */
+    /* shared variable declarations (private) */
 
     function P1(...) { ... }
     function P2(...) { ... }
@@ -609,8 +609,8 @@ monitor monitor_name {
 ```text
 condition x, y;
 
-x.wait();      /* 호출한 스레드가 x에서 대기 */
-x.signal();    /* x에서 대기 중인 스레드 하나를 깨움 */
+x.wait();      /* the calling thread is suspended on x */
+x.signal();    /* wake up one thread waiting on x */
 ```
 
 세마포어와의 본질적인 차이는 두 가지이다.
@@ -637,17 +637,17 @@ x.signal();    /* x에서 대기 중인 스레드 하나를 깨움 */
 모니터는 세마포어 위에 만들 수 있다. 다음은 **signal-and-wait** 버전이다. 모든 외부 모니터 함수 `F`는 다음과 같이 감싼다.
 
 ```text
-semaphore mutex      = 1;     /* 모니터 진입을 보호 */
-semaphore next       = 0;     /* 신호자가 여기서 대기 */
-int       next_count = 0;     /* next에 블록된 신호자 수 */
+semaphore mutex      = 1;     /* protects monitor entry */
+semaphore next       = 0;     /* signaler waits here */
+int       next_count = 0;     /* # signalers blocked on next */
 
-/* 모든 외부 함수 F의 본체 */
+/* Body of every external function F */
 wait(mutex);
-    ... F의 본체 ...
+    ... body of F ...
 if (next_count > 0)
-    signal(next);             /* 대기 중인 신호자 깨우기 */
+    signal(next);             /* wake a waiting signaler */
 else
-    signal(mutex);            /* 아니면 모니터 락 해제 */
+    signal(mutex);            /* otherwise release the monitor lock */
 ```
 
 각 조건 변수 `x`에는 자기만의 세마포어 `x_sem`과 카운터 `x_count`가 필요하다.
@@ -676,13 +676,13 @@ monitor ResourceAllocator {
 
     void acquire(int time) {
         if (busy)
-            x.wait(time);     /* time = 우선순위; 작을수록 먼저 */
+            x.wait(time);     /* time = priority; smaller = sooner */
         busy = true;
     }
 
     void release() {
         busy = false;
-        x.signal();           /* 가장 작은 time을 가진 대기자를 깨움 */
+        x.signal();           /* wake the waiter with smallest time */
     }
 
     initialization_code() {
@@ -695,7 +695,7 @@ monitor ResourceAllocator {
 
 ```text
 R.acquire(t);
-    ... 자원 사용 ...
+    ... use the resource ...
 R.release();
 ```
 
@@ -811,16 +811,16 @@ semaphore full  = 0;
 ```c
 /* Producer */                       /* Consumer */
 while (true) {                       while (true) {
-    /* 항목 생산 */                       wait(full);
+    /* produce an item */                wait(full);
                                          wait(mutex);
     wait(empty);
-    wait(mutex);                         /* 버퍼에서 next_consumed로 */
-                                         /* 항목 제거                */
-    /* 버퍼에 항목 추가 */
+    wait(mutex);                         /* remove item from buffer */
+                                         /* into next_consumed       */
+    /* add item to buffer */
                                          signal(mutex);
     signal(mutex);                       signal(empty);
     signal(full);
-}                                        /* next_consumed 소비 */
+}                                        /* consume next_consumed */
                                      }
 ```
 
@@ -855,8 +855,8 @@ while (true) {                       while (true) {
 공유 변수는 다음과 같다.
 
 ```c
-semaphore rw_mutex = 1;     /* writer-vs-readers 배제 */
-semaphore mutex    = 1;     /* read_count 보호       */
+semaphore rw_mutex = 1;     /* writer-vs-readers exclusion */
+semaphore mutex    = 1;     /* protects read_count        */
 int       read_count = 0;
 ```
 
@@ -867,11 +867,11 @@ int       read_count = 0;
 while (true) {                          while (true) {
     wait(rw_mutex);                         wait(mutex);
                                             read_count++;
-    /* 쓰기 수행 */                          if (read_count == 1)
+    /* writing is performed */              if (read_count == 1)
                                                 wait(rw_mutex);
     signal(rw_mutex);                       signal(mutex);
 }
-                                            /* 읽기 수행 */
+                                            /* reading is performed */
 
                                             wait(mutex);
                                             read_count--;
@@ -927,19 +927,19 @@ API 예시는 다음과 같다.
 각 젓가락을 1로 초기화된 이진 세마포어로 표현한다.
 
 ```c
-semaphore chopstick[5];   /* 모두 1로 초기화 */
+semaphore chopstick[5];   /* each initialized to 1 */
 
-/* 철학자 i */
+/* Philosopher i */
 while (true) {
-    wait(chopstick[i]);              /* 왼쪽 */
-    wait(chopstick[(i + 1) % 5]);    /* 오른쪽 */
+    wait(chopstick[i]);              /* left  */
+    wait(chopstick[(i + 1) % 5]);    /* right */
 
-    /* 잠시 식사 */
+    /* eat for a while */
 
     signal(chopstick[i]);
     signal(chopstick[(i + 1) % 5]);
 
-    /* 잠시 사색 */
+    /* think for a while */
 }
 ```
 
@@ -973,8 +973,8 @@ monitor DiningPhilosophers {
 
     void putdown(int i) {
         state[i] = THINKING;
-        test((i + 4) % 5);    /* 왼쪽 이웃 재확인 */
-        test((i + 1) % 5);    /* 오른쪽 이웃 재확인 */
+        test((i + 4) % 5);    /* re-check left neighbor  */
+        test((i + 1) % 5);    /* re-check right neighbor */
     }
 
     void test(int i) {
@@ -998,7 +998,7 @@ monitor DiningPhilosophers {
 ```text
 DiningPhilosophers.pickup(i);
     ...
-    /* 식사 */
+    /* eat */
     ...
 DiningPhilosophers.putdown(i);
 ```
@@ -1050,10 +1050,10 @@ Linux는 커널 **2.6**부터 **완전 선점형**이다(그 이전에는 비선
 단일 CPU와 SMP에서 스핀락 기본 동작은 다음과 같이 다르다.
 
 ```c
-/* 단일 프로세서                | 다중 프로세서          */
-/* 커널 선점 비활성화           | 스핀락 획득            */
-/* ... 임계 구역 ...                                   */
-/* 커널 선점 활성화             | 스핀락 해제            */
+/* Single Processor          | Multiple Processors    */
+/* Disable kernel preempt    | Acquire spin lock      */
+/* ... critical section ...                           */
+/* Enable kernel preempt     | Release spin lock      */
 ```
 
 Linux 스핀락과 뮤텍스의 중요한 속성은 두 가지이다.
@@ -1122,7 +1122,7 @@ pthread_cond_init(&cond_var, NULL);
 ```c
 pthread_mutex_lock(&mutex);
 while (a != b)
-    pthread_cond_wait(&cond_var, &mutex);   /* 원자적: 뮤텍스 해제 + sleep */
+    pthread_cond_wait(&cond_var, &mutex);   /* atomically: release mutex + sleep */
 pthread_mutex_unlock(&mutex);
 ```
 
@@ -1131,7 +1131,7 @@ pthread_mutex_unlock(&mutex);
 ```c
 pthread_mutex_lock(&mutex);
 a = b;
-pthread_cond_signal(&cond_var);             /* 한 명의 대기자 깨움 */
+pthread_cond_signal(&cond_var);             /* wake one waiter */
 pthread_mutex_unlock(&mutex);
 ```
 
@@ -1215,7 +1215,7 @@ key.lock();
 try {
     /* critical section */
 } finally {
-    key.unlock();    /* finally에서 반드시 해제 */
+    key.unlock();    /* MUST release in finally */
 }
 ```
 
@@ -1254,7 +1254,7 @@ public void doWork(int threadNumber) {
         if (threadNumber != turn)
             condVars[threadNumber].await();
 
-        /* 작업 수행 */
+        /* do some work */
 
         turn = (turn + 1) % 5;
         condVars[turn].signal();
@@ -1324,10 +1324,10 @@ void *philosopher_asymmetric(void *arg) {
     int first, second;
 
     if (id % 2 == 0) {
-        first  = (id + 1) % N;     /* 오른쪽 먼저 */
+        first  = (id + 1) % N;     /* right first */
         second = id;
     } else {
-        first  = id;               /* 왼쪽 먼저 */
+        first  = id;               /* left first */
         second = (id + 1) % N;
     }
 

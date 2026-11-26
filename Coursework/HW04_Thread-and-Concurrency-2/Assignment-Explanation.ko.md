@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Assignment-Explanation.md) | [한국어](Assignment-Explanation.ko.md)
 
-> **최종 수정일:** 2026-11-17
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 4 (4.5-4.7)
 
@@ -55,19 +55,19 @@
 
 ```text
 Coursework/HW04_Thread-and-Concurrency-2/
-├── Assignment-Explanation.ko.md    # 과제 해설 (한국어, 이 문서)
-├── Assignment-Explanation.md       # 과제 해설 (영어)
-├── Code-Walkthrough.ko.md          # 코드 총정리 (한국어)
-├── Code-Walkthrough.md             # 코드 총정리 (영어)
+├── Assignment-Explanation.ko.md    # Assignment explanation (Korean)
+├── Assignment-Explanation.md       # Assignment explanation (English, this document)
+├── Code-Walkthrough.ko.md          # Code walkthrough (Korean)
+├── Code-Walkthrough.md             # Code walkthrough (English)
 ├── Original/
-│   ├── Assignment.ko.md            # 과제 안내문 (한국어)
-│   ├── Assignment.md               # 과제 안내문 (영어)
+│   ├── Assignment.ko.md            # Assignment handout (Korean)
+│   ├── Assignment.md               # Assignment handout (English)
 │   └── skeleton/
-│       ├── matmul.c                # 배포된 시작 코드 (과제 2)
-│       └── mergesort.c             # 배포된 시작 코드 (과제 1)
+│       ├── matmul.c                # Distributed starter code (Assignment 2)
+│       └── mergesort.c             # Distributed starter code (Assignment 1)
 └── Solution/
-    ├── matmul.c                    # 과제 2의 풀이
-    └── mergesort.c                 # 과제 1의 풀이
+    ├── matmul.c                    # Solution of Assignment 2
+    └── mergesort.c                 # Solution of Assignment 1
 ```
 
 *그림 1. HW4 과제의 디렉토리 구성*

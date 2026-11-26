@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **Last Updated:** 2026-11-18
+> **Last Updated:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 6, 7
 
@@ -219,11 +219,11 @@ The correctness proof of Peterson's Solution assumes that statements execute **i
 
 ```text
 /* Peterson's entry section */
-flag[i] = true;     /* ① */
-turn = j;           /* ② */
+flag[i] = true;     /* (1) */
+turn = j;           /* (2) */
 ```
 
-If a CPU executes ② before ①, both processes may pass the entry check and enter the critical section simultaneously; that is, **mutual exclusion is broken**. Since the two writes target unrelated memory, a compiler reordering can have the same effect.
+If a CPU executes (2) before (1), both processes may pass the entry check and enter the critical section simultaneously; that is, **mutual exclusion is broken**. Since the two writes target unrelated memory, a compiler reordering can have the same effect.
 
 ![Figure 2. The effects of instruction reordering in Peterson's solution](../../images/Week09_Peterson-Reorder.png)
 

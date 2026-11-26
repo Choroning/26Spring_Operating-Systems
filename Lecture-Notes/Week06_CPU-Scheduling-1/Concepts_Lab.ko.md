@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lab.md) | [한국어](Concepts_Lab.ko.md)
 
-> **최종 수정일:** 2026-11-18
+> **최종 수정일:** 2026-11-27
 
 > **학습 목표:**
 > 1. `swtch.S`를 읽고 문맥 교환 시 어떤 레지스터가 저장/복원되는지 설명할 수 있다
@@ -76,7 +76,7 @@ graph LR
 **사전 준비**:
 
 ```bash
-cd xv6-riscv && make qemu   # 정상 부팅 확인
+cd xv6-riscv && make qemu   # verify clean boot
 ```
 
 > **참고:** 모든 실습은 xv6 커널 소스 파일을 수정하거나 검사한다. 커널 코드를 편집한 후 `make clean && make qemu` (또는 단일 CPU 출력을 위해 `make CPUS=1 qemu`)를 실행하여 다시 빌드하고 테스트한다.
@@ -110,11 +110,11 @@ RISC-V 호출 규약(calling convention)에서 CPU 레지스터는 두 그룹으
 
 ```c
 struct context {
-  uint64 ra;  // 반환 주소
-  uint64 sp;  // 스택 포인터
+  uint64 ra;  // return address
+  uint64 sp;  // stack pointer
   uint64 s0;  // s0-s11
   uint64 s1;
-  /* ... s2부터 s11까지 ... */
+  /* ... s2 through s11 ... */
 };
 ```
 
@@ -124,15 +124,15 @@ struct context {
 
 ```asm
 swtch:
-  sd ra, 0(a0)   # old->ra에 ra 저장    (sd = "store doubleword", 8바이트 저장)
-  sd sp, 8(a0)   # old->sp에 sp 저장    (오프셋 8 = 다음 필드)
-  sd s0, 16(a0)  # old->s0에 s0 저장
+  sd ra, 0(a0)   # save ra to old->ra    (sd = "store doubleword", 8 bytes)
+  sd sp, 8(a0)   # save sp to old->sp    (offset 8 = next field)
+  sd s0, 16(a0)  # save s0 to old->s0
   ...
-  ld ra, 0(a1)   # new->ra를 ra에 로드  (ld = "load doubleword", 8바이트 로드)
-  ld sp, 8(a1)   # new->sp를 sp에 로드
-  ld s0, 16(a1)  # new->s0를 s0에 로드
+  ld ra, 0(a1)   # load new->ra into ra  (ld = "load doubleword", 8 bytes)
+  ld sp, 8(a1)   # load new->sp into sp
+  ld s0, 16(a1)  # load new->s0 into s0
   ...
-  ret             # ra에 있는 주소로 점프 (이제 new->ra의 값)
+  ret             # jump to address in ra (which is now new->ra)
 ```
 
 어셈블리를 한 줄씩 읽어보면:
@@ -177,7 +177,7 @@ graph TD
 ```c
 if (p->state == RUNNABLE) {
     printf("[sched] cpu%d: switch to pid=%d name=%s\n",
-           cpuid(), p->pid, p->name);   // ← 이 줄 추가
+           cpuid(), p->pid, p->name);   // ← add this
     p->state = RUNNING;
     c->proc = p;
     swtch(&c->context, &p->context);
@@ -193,7 +193,7 @@ if (p->state == RUNNABLE) {
 ### 3.2 빌드 및 실행
 
 ```bash
-make clean && make CPUS=1 qemu   # 읽기 쉬운 출력을 위해 단일 CPU
+make clean && make CPUS=1 qemu   # single CPU for readable output
 ```
 
 `CPUS=1`을 사용하면 스케줄러를 실행하는 CPU가 하나뿐이므로 출력이 순차적이고 따라가기 쉽다.
@@ -287,7 +287,7 @@ xv6 스케줄러는 프로세스 테이블의 단순한 **선형 스캔**을 사
 
 ```c
 for (p = proc; p < &proc[NPROC]; p++) {
-    if (p->state == RUNNABLE) { /* 실행 */ }
+    if (p->state == RUNNABLE) { /* run it */ }
 }
 ```
 
@@ -380,10 +380,10 @@ sequenceDiagram
 
 ```text
 wakeup(chan):
-    각 프로세스 p에 대해:
+    for each process p:
         if p->state == SLEEPING && p->chan == chan:
-            p->state = RUNNABLE     ← 상태만 변경
-                                    ← swtch를 호출하지 않음
+            p->state = RUNNABLE     ← only changes state
+                                    ← does NOT call swtch
 ```
 
 이는 **깨우기 즉시 전환(wake-and-switch)** 의미론을 가진 시스템과 다르다. xv6에는 우선순위가 없으며, 깨어난 프로세스는 단순히 스케줄링 대상이 될 뿐이다.

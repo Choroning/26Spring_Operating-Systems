@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-18
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 4 (4.5-4.7)
 
@@ -112,15 +112,15 @@
 
 ```text
 ┌──────────────────────────────────────┐
-│            애플리케이션 코드              │
-│           (병렬 태스크 식별)             │
+│          Application Code            │
+│      (identify parallel tasks)       │
 ├──────────────────────────────────────┤
-│        컴파일러 / 런타임 라이브러리         │
-│      (스레드 생성, 태스크 배정,           │
-│            스케줄링 관리)                │
+│     Compiler / Runtime Library       │
+│   (create threads, assign tasks,     │
+│        manage scheduling)            │
 ├──────────────────────────────────────┤
-│                운영체제                │
-│           (커널 스레드 관리)             │
+│          Operating System            │
+│     (kernel thread management)       │
 └──────────────────────────────────────┘
 ```
 
@@ -188,12 +188,12 @@ Windows는 스레드를 만드는 `CreateThread()`와 유사하게 사용할 수
 Windows는 고유한 타입 이름을 사용한다: `DWORD` = 32비트 부호 없는 정수, `PVOID` = `void *`, `ULONG` = unsigned long이며, 모두 Windows SDK에 정의되어 있다.
 
 ```c
-// 별도의 스레드로 실행될 함수 정의
+// Define a function to be executed as a separate thread
 DWORD WINAPI PoolFunction(PVOID Param) {
     /* this function runs as a separate thread. */
 }
 
-// 스레드 풀에 작업 제출
+// Submit work to the thread pool
 QueueUserWorkItem(&PoolFunction, NULL, 0);
 ```
 
@@ -223,14 +223,14 @@ public class ThreadPoolExample {
     public static void main(String[] args) {
         int numTasks = Integer.parseInt(args[0].trim());
 
-        /* 스레드 풀 생성 */
+        /* Create the thread pool */
         ExecutorService pool = Executors.newCachedThreadPool();
 
-        /* 풀의 스레드를 사용하여 각 태스크 실행 */
+        /* Run each task using a thread in the pool */
         for (int i = 0; i < numTasks; i++)
             pool.execute(new Task());
 
-        /* 모든 스레드가 완료된 후 풀 종료 */
+        /* Shut down the pool once all threads have completed */
         pool.shutdown();
     }
 }
@@ -296,14 +296,14 @@ Fork-Join은 **재귀적 분할 정복(divide-and-conquer)** 알고리즘에 특
 
 ```text
 Task(problem):
-    if problem이 충분히 작으면:
-        문제를 직접 해결
+    if problem is small enough:
+        solve the problem directly
     else:
-        subtask1 = fork(new Task(problem의 부분집합))
-        subtask2 = fork(new Task(problem의 부분집합))
+        subtask1 = fork(new Task(subset of problem))
+        subtask2 = fork(new Task(subset of problem))
         result1 = join(subtask1)
         result2 = join(subtask2)
-        return 결합된 결과
+        return combined results
 ```
 
 ![그림 5. Java에서의 Fork-join](../../images/Week05_Figure-4-17.png)
@@ -320,7 +320,7 @@ Java 1.7에서 도입된 Fork-Join 프레임워크:
 
 ```java
 ForkJoinPool pool = new ForkJoinPool();
-// array는 합산할 정수를 담고 있다
+// array contains the integers to be summed
 int[] array = new int[SIZE];
 SumTask task = new SumTask(0, SIZE - 1, array);
 int sum = pool.invoke(task);
@@ -397,9 +397,9 @@ public class SumTask extends RecursiveTask<Integer> {
 
 ```text
 Thread 1: [Task A] [Task B] [Task C]
-Thread 2: [Task D] (비어있음)  (비어있음) ← Thread 1에서 Task C를 훔침
-Thread 3: [Task E] [Task F]  (비어있음)
-Thread 4: (비어있음) (비어있음)  (비어있음) ← Thread 3에서 Task F를 훔침
+Thread 2: [Task D]  (empty)  (empty) ← steals Task C from Thread 1
+Thread 3: [Task E] [Task F]  (empty)
+Thread 4:  (empty)  (empty)  (empty) ← steals Task F from Thread 3
 ```
 
 *그림 8. 작업 훔치기에서 스레드별 태스크 큐의 상태*
@@ -434,14 +434,14 @@ Thread 4: (비어있음) (비어있음)  (비어있음) ← Thread 3에서 Task 
 #include <stdio.h>
 
 int main(int argc, char *argv[]) {
-    /* 순차 코드 */
+    /* sequential code */
 
     #pragma omp parallel
     {
         printf("I am a parallel region.");
     }
 
-    /* 순차 코드 */
+    /* sequential code */
     return 0;
 }
 ```
@@ -495,7 +495,7 @@ flowchart LR
 #include <stdio.h>
 
 int main() {
-    omp_set_num_threads(4);  // 스레드 수를 4로 설정
+    omp_set_num_threads(4);  // set number of threads to 4
 
     #pragma omp parallel
     {
@@ -529,11 +529,11 @@ int main() {
     int sum = 0;
     int a[1000];
 
-    // 배열 초기화
+    // Initialize array
     for (int i = 0; i < 1000; i++)
         a[i] = i + 1;
 
-    // reduction: 각 스레드의 부분 결과를 자동으로 합산
+    // reduction: automatically sums partial results from each thread
     #pragma omp parallel for reduction(+:sum)
     for (int i = 0; i < 1000; i++) {
         sum += a[i];
@@ -606,19 +606,19 @@ int main() {
 C/Objective-C의 **블록(Block)** 은 익명 함수로, 인라인으로 작성하여 값으로 전달할 수 있으며, Java의 람다와 유사하다. `^` 기호가 블록의 시작을 표시하며, 블록은 주변 범위의 변수를 자동으로 캡처할 수 있다.
 
 ```c
-// 블록 정의
+// block definition
 ^{ printf("I am a block"); }
 
-// 직렬 큐 생성 및 작업 제출
+// create a serial queue and submit work
 dispatch_queue_t q =
     dispatch_queue_create("my.queue", NULL);
 
-// 동시 글로벌 큐 사용
+// use concurrent global queue
 dispatch_queue_t gq =
     dispatch_get_global_queue(
         DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
 
-// 비동기 작업 제출
+// submit asynchronous work
 dispatch_async(gq, ^{
     printf("Running in background\n");
 });
@@ -646,19 +646,19 @@ dispatch_async(queue, { print("I am a closure.") })
 - FreeBSD 등 다른 운영체제에도 포팅됨
 
 ```text
-┌───────────────────────────────────┐
-│  애플리케이션  (블록 / 클로저)          │
-├───────────────────────────────────┤
-│  디스패치 큐 (직렬 / 동시)             │
-├───────────────────────────────────┤
-│  libdispatch (GCD 런타임)           │
-│  - 동적 스레드 풀 관리                 │
-│  - QoS 기반 스케줄링                 │
-├───────────────────────────────────┤
-│  POSIX 스레드 (pthreads)            │
-├───────────────────────────────────┤
-│  커널 스레드                         │
-└───────────────────────────────────┘
+┌──────────────────────────────────────────┐
+│  Application  (blocks / closures)        │
+├──────────────────────────────────────────┤
+│  Dispatch Queues (serial / concurrent)   │
+├──────────────────────────────────────────┤
+│  libdispatch (GCD runtime)               │
+│  - Dynamic thread pool management        │
+│  - QoS-based scheduling                  │
+├──────────────────────────────────────────┤
+│  POSIX Threads (pthreads)                │
+├──────────────────────────────────────────┤
+│  Kernel Threads                          │
+└──────────────────────────────────────────┘
 ```
 
 *그림 10. GCD의 계층 아키텍처*
@@ -732,16 +732,16 @@ parallel_for(size_t(0), n, [=](size_t i) {
 #include <tbb/tbb.h>
 using namespace tbb;
 
-// parallel_reduce 사용
+// Using parallel_reduce
 int sum = parallel_reduce(
-    blocked_range<int>(0, n),  // 반복 공간
-    0,                          // 초기값
+    blocked_range<int>(0, n),  // iteration space
+    0,                          // initial value
     [&](const blocked_range<int>& r, int local_sum) {
         for (int i = r.begin(); i < r.end(); i++)
             local_sum += data[i];
         return local_sum;
     },
-    [](int x, int y) { return x + y; }  // 결합 함수
+    [](int x, int y) { return x + y; }  // combine function
 );
 ```
 
@@ -805,19 +805,19 @@ OpenMP가 더 간결하고, TBB가 더 유연하다. TBB는 결합 함수를 람
 2. **호출한 스레드만 복제**: 새 프로세스는 단일 스레드이다.
 
 ```text
-  부모 프로세스                    자식 프로세스 (옵션 1)
-  ┌─────────────┐              ┌─────────────┐
-  │ Thread 1    │   fork()     │ Thread 1'   │
-  │ Thread 2 ───┼──────────→   │ Thread 2'   │  모든 스레드 복제
-  │ Thread 3    │              │ Thread 3'   │
-  └─────────────┘              └─────────────┘
+  Parent Process              Child Process (Option 1)
+  ┌─────────────┐             ┌─────────────┐
+  │ Thread 1    │   fork()    │ Thread 1'   │
+  │ Thread 2 ───┼──────────→  │ Thread 2'   │  All threads duplicated
+  │ Thread 3    │             │ Thread 3'   │
+  └─────────────┘             └─────────────┘
 
-  부모 프로세스                    자식 프로세스 (옵션 2)
-  ┌─────────────┐              ┌─────────────┐
-  │ Thread 1    │   fork()     │             │
-  │ Thread 2 ───┼──────────→   │ Thread 2'   │  호출 스레드만 복제
-  │ Thread 3    │              │             │
-  └─────────────┘              └─────────────┘
+  Parent Process              Child Process (Option 2)
+  ┌─────────────┐             ┌─────────────┐
+  │ Thread 1    │   fork()    │             │
+  │ Thread 2 ───┼──────────→  │ Thread 2'   │  Only calling thread
+  │ Thread 3    │             │             │      duplicated
+  └─────────────┘             └─────────────┘
 ```
 
 *그림 11. 멀티스레드 프로세스에서 fork()의 두 가지 복제 방식*
@@ -879,10 +879,10 @@ OpenMP가 더 간결하고, TBB가 더 유연하다. TBB는 결합 함수를 람
 4. **전담 시그널 처리 스레드**를 지정
 
 ```c
-// UNIX: 특정 프로세스에 시그널 전달
+// UNIX: deliver signal to a specific process
 kill(pid_t pid, int signal);
 
-// Pthreads: 특정 스레드에 시그널 전달
+// Pthreads: deliver signal to a specific thread
 pthread_kill(pthread_t tid, int signal);
 ```
 
@@ -955,13 +955,13 @@ flowchart LR
 ```c
 pthread_t tid;
 
-/* 스레드 생성 */
+/* create the thread */
 pthread_create(&tid, 0, worker, NULL);
 
-/* 스레드 취소 */
+/* cancel the thread */
 pthread_cancel(tid);
 
-/* 스레드 종료 대기 */
+/* wait for the thread to terminate */
 pthread_join(tid, NULL);
 ```
 
@@ -981,10 +981,10 @@ pthread_join(tid, NULL);
 
 ```c
 while (1) {
-    /* 잠시 작업 수행 */
+    /* do some work for a while */
     ...
 
-    /* 취소 요청이 있는지 확인 */
+    /* check if there is a cancellation request */
     pthread_testcancel();
 }
 ```
@@ -1006,7 +1006,7 @@ Java는 **Pthreads의 지연 취소와 유사한** 정책을 사용한다:
 Thread worker;
 ...
 
-/* 스레드의 인터럽트 상태 설정 */
+/* set the interruption status of the thread */
 worker.interrupt();
 ```
 
@@ -1014,7 +1014,7 @@ worker.interrupt();
 
 ```java
 while (!Thread.currentThread().isInterrupted()) {
-    // ... 작업 수행 ...
+    // ... do work ...
 }
 ```
 
@@ -1060,24 +1060,24 @@ TLS는 각 스레드가 사무실에 자기만의 사물함을 갖는 것과 같
 **언어/컴파일러별 TLS 지원**:
 
 ```c
-// GCC: __thread 키워드
+// GCC: __thread keyword
 static __thread int threadID;
 
-// C11 표준: _Thread_local 키워드
+// C11 standard: _Thread_local keyword
 _Thread_local int var = 0;
 ```
 
 ```java
-// Java: ThreadLocal<T> 클래스
+// Java: ThreadLocal<T> class
 ThreadLocal<Integer> value =
     ThreadLocal.withInitial(() -> 0);
 
-value.set(42);           // 현재 스레드의 값 설정
-int v = value.get();     // 현재 스레드의 값 조회
+value.set(42);           // set value for the current thread
+int v = value.get();     // get the current thread's value
 ```
 
 ```csharp
-// C#: [ThreadStatic] 어트리뷰트
+// C#: [ThreadStatic] attribute
 [ThreadStatic]
 static int threadLocalVar;
 ```
@@ -1113,23 +1113,23 @@ LWP(경량 프로세스)는 사용자 스레드와 커널 스레드 사이에 �
 **작업 흐름** (스레드가 블로킹될 때):
 
 ```text
-1. Thread A가 I/O 요청에서 블로킹
+1. Thread A blocks on an I/O request
    ┌───────────────────────────────────┐
-   │ 커널: "Thread A가 블로킹됨"           │ ──→ 업콜
+   │ Kernel: "Thread A is blocking"    │ ──→ Upcall
    └───────────────────────────────────┘
 
-2. 커널이 새 가상 프로세서(LWP)를 할당
+2. Kernel allocates a new virtual processor (LWP)
 
-3. 스레드 라이브러리가 업콜 핸들러를 실행:
-   - 블로킹 스레드의 상태를 저장
-   - 새 LWP에 다른 적격 스레드를 스케줄링
+3. Thread library executes the upcall handler:
+   - Saves the state of the blocking thread
+   - Schedules another eligible thread on the new LWP
 
-4. 블로킹 이벤트가 완료될 때:
+4. When the blocking event completes:
    ┌───────────────────────────────────┐
-   │ 커널: "Thread A가 준비됨"             │ ──→ 업콜
+   │ Kernel: "Thread A is ready"       │ ──→ Upcall
    └───────────────────────────────────┘
 
-5. 스레드 라이브러리가 Thread A를 실행 가능 상태로 전환
+5. Thread library transitions Thread A back to runnable state
 ```
 
 *그림 14. 스레드가 블로킹될 때의 업콜 처리 흐름*
@@ -1221,11 +1221,11 @@ graph LR
 **사용 패턴**:
 
 ```text
-fork() = clone(플래그 없음)
-  → 아무것도 공유하지 않음 (완전한 복사)
+fork() = clone(no flags)
+  → Nothing shared (complete copy)
 
 thread = clone(CLONE_VM | CLONE_FS | CLONE_FILES | CLONE_SIGHAND)
-  → 거의 모든 것을 공유 (= 스레드 생성)
+  → Almost everything shared (= thread creation)
 ```
 
 ![그림 18. clone() 플래그](../../images/Week05_Figure-4-22.png)
@@ -1297,7 +1297,7 @@ void multiply_parallel(int num_threads) {
     omp_set_num_threads(num_threads);
     double start = omp_get_wtime();
 
-    /* collapse(2): i와 j 루프를 하나의 병렬 반복 공간으로 병합 */
+    /* collapse(2): merge the i and j loops into one parallel iteration space */
     #pragma omp parallel for collapse(2)
     for (int i = 0; i < N; i++)
         for (int j = 0; j < N; j++) {
@@ -1362,18 +1362,18 @@ int main() {
     double *arr = malloc(SIZE * sizeof(double));
     double sum = 0.0;
 
-    // 배열 초기화
+    // Initialize array
     for (int i = 0; i < SIZE; i++)
         arr[i] = 1.0 / (i + 1);
 
-    // 순차 실행
+    // Sequential execution
     double start = omp_get_wtime();
     for (int i = 0; i < SIZE; i++)
         sum += arr[i];
     printf("Sequential sum: %.6f, Time: %.4f sec\n",
            sum, omp_get_wtime() - start);
 
-    // 병렬 실행 (reduction)
+    // Parallel execution (reduction)
     sum = 0.0;
     start = omp_get_wtime();
     #pragma omp parallel for reduction(+:sum)

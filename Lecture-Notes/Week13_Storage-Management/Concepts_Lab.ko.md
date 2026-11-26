@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lab.md) | [한국어](Concepts_Lab.ko.md)
 
-> **최종 수정일:** 2026-11-19
+> **최종 수정일:** 2026-11-27
 
 > **학습 목표:**
 > 1. xv6 파일 시스템의 계층 구조와 디스크 배치를 설명할 수 있다
@@ -119,7 +119,7 @@ nmeta 47 (boot, super, log blocks 31, inode blocks 13, bitmap blocks 1) blocks 1
      0      1        2 - 32       33 - 45         46         47 - 1999
  +------+-------+-------------+-------------+-----------+-----------------+
  | boot | super |     log     |    inode    |  bitmap   |      data       |
- |      |       |  (31블록)   |  (13블록)   |  (1블록)  |   (1953블록)    |
+ |      |       | (31 blocks) | (13 blocks) | (1 block) |  (1953 blocks)  |
  +------+-------+-------------+-------------+-----------+-----------------+
 ```
 
@@ -162,14 +162,14 @@ nmeta 47 (boot, super, log blocks 31, inode blocks 13, bitmap blocks 1) blocks 1
 
 ```c
 struct superblock {
-  uint magic;        // FSMAGIC(0x10203040)이어야 함
-  uint size;         // 파일 시스템 이미지의 크기(블록)
-  uint nblocks;      // 데이터 블록 수
-  uint ninodes;      // 아이노드 수
-  uint nlog;         // 로그 블록 수
-  uint logstart;     // 첫 로그 블록의 번호
-  uint inodestart;   // 첫 아이노드 블록의 번호
-  uint bmapstart;    // 첫 비트맵 블록의 번호
+  uint magic;        // Must be FSMAGIC
+  uint size;         // Size of file system image (blocks)
+  uint nblocks;      // Number of data blocks
+  uint ninodes;      // Number of inodes.
+  uint nlog;         // Number of log blocks
+  uint logstart;     // Block number of first log block
+  uint inodestart;   // Block number of first inode block
+  uint bmapstart;    // Block number of first free map block
 };
 ```
 
@@ -179,12 +179,12 @@ struct superblock {
 
 ```c
 struct dinode {
-  short type;              // 파일 종류 (0=빈 아이노드, T_DIR, T_FILE, T_DEVICE)
-  short major;             // 장치 번호 (T_DEVICE만)
+  short type;              // File type (0=free, T_DIR, T_FILE, T_DEVICE)
+  short major;             // Device number (T_DEVICE only)
   short minor;
-  short nlink;             // 하드 링크 수
-  uint size;               // 파일 크기(바이트)
-  uint addrs[NDIRECT+1];   // 데이터 블록 주소 (직접 12개 + 간접 1개)
+  short nlink;             // Number of hard links
+  uint size;               // File size (bytes)
+  uint addrs[NDIRECT+1];   // Data block addresses (12 direct + 1 indirect)
 };
 ```
 
@@ -201,13 +201,13 @@ struct dirent {
 
 ```c
 struct buf {
-  int valid;   // 디스크에서 읽어 온 데이터가 있는가?
-  int disk;    // 디스크 드라이버가 사용 중인가?
+  int valid;   // has data been read from disk?
+  int disk;    // does disk "own" buf?
   uint dev;
   uint blockno;
   struct sleeplock lock;
   uint refcnt;
-  struct buf *prev; // LRU 캐시 목록
+  struct buf *prev; // LRU cache list
   struct buf *next;
   uchar data[BSIZE];
 };
@@ -240,7 +240,7 @@ bget(uint dev, uint blockno)
 
   acquire(&bcache.lock);
 
-  // 이미 캐시에 있는 블록인가?
+  // Is the block already cached?
   for(b = bcache.head.next; b != &bcache.head; b = b->next){
     if(b->dev == dev && b->blockno == blockno){
       b->refcnt++;
@@ -250,8 +250,8 @@ bget(uint dev, uint blockno)
     }
   }
 
-  // 캐시에 없음
-  // 가장 오래전에 사용된(LRU) 빈 버퍼를 재활용
+  // Not cached.
+  // Recycle the least recently used (LRU) unused buffer.
   for(b = bcache.head.prev; b != &bcache.head; b = b->prev){
     if(b->refcnt == 0) {
       b->dev = dev;
@@ -272,27 +272,27 @@ bget(uint dev, uint blockno)
 ### 2.2 bread()와 bwrite()
 
 ```c
-// 블록 읽기
+// block read
 struct buf*
 bread(uint dev, uint blockno)
 {
   struct buf *b;
 
   b = bget(dev, blockno);
-  if(!b->valid) {              // 캐시 실패였으면
-    virtio_disk_rw(b, 0);      // 디스크에서 읽기 (0 = 읽기)
+  if(!b->valid) {              // If it was a cache miss
+    virtio_disk_rw(b, 0);      // Read from disk (0 = read)
     b->valid = 1;
   }
-  return b;                    // 잠긴 상태로 반환
+  return b;                    // Returned in locked state
 }
 
-// 블록 쓰기
+// block write
 void
 bwrite(struct buf *b)
 {
   if(!holdingsleep(&b->lock))
     panic("bwrite");
-  virtio_disk_rw(b, 1);        // 디스크에 쓰기 (1 = 쓰기)
+  virtio_disk_rw(b, 1);        // Write to disk (1 = write)
 }
 ```
 
@@ -312,7 +312,7 @@ brelse(struct buf *b)
   acquire(&bcache.lock);
   b->refcnt--;
   if (b->refcnt == 0) {
-    // 기다리는 프로세스가 없음
+    // no one is waiting for it.
     b->next->prev = b->prev;
     b->prev->next = b->next;
     b->next = bcache.head.next;
@@ -326,7 +326,7 @@ brelse(struct buf *b)
 ```
 
 ```text
-  가장 최근에 사용                              가장 오래전에 사용
+  Most recently used                            Least recently used
          (MRU)                                       (LRU)
            |                                           |
            v                                           v
@@ -402,53 +402,53 @@ end_op();
 ### 3.2 begin_op()와 end_op()
 
 ```c
-// 파일 시스템 시스템 콜마다 처음에 호출
+// called at the start of each FS system call.
 void
 begin_op(void)
 {
   acquire(&log.lock);
   while(1){
     if(log.committing){
-      sleep(&log, &log.lock);           // 커밋 중이면 대기
+      sleep(&log, &log.lock);           // Wait if a commit is in progress
     } else if(log.lh.n + (log.outstanding+1)*MAXOPBLOCKS > LOGBLOCKS){
-      // 이 연산이 로그 공간을 다 쓸 수 있으므로 커밋을 기다림
+      // this op might exhaust log space; wait for commit.
       sleep(&log, &log.lock);
     } else {
-      log.outstanding += 1;             // 진행 중인 연산 수 증가
+      log.outstanding += 1;             // Increment outstanding operation count
       release(&log.lock);
       break;
     }
   }
 }
 
-// 파일 시스템 시스템 콜마다 끝에 호출
-// 마지막으로 남은 연산이면 커밋
+// called at the end of each FS system call.
+// commits if this was the last outstanding operation.
 void
 end_op(void)
 {
   int do_commit = 0;
 
   acquire(&log.lock);
-  log.outstanding -= 1;                 // 진행 중인 연산 수 감소
+  log.outstanding -= 1;                 // Decrement outstanding operation count
   if(log.committing)
     panic("log.committing");
   if(log.outstanding == 0){
-    do_commit = 1;                      // 마지막 연산이면 커밋
+    do_commit = 1;                      // If last operation, commit
     log.committing = 1;
   } else {
-    // begin_op()가 로그 공간을 기다리고 있을 수 있고,
-    // log.outstanding을 줄여
-    // 예약된 공간이 줄었음
+    // begin_op() may be waiting for log space,
+    // and decrementing log.outstanding has decreased
+    // the amount of reserved space.
     wakeup(&log);
   }
   release(&log.lock);
 
   if(do_commit){
-    // 락을 쥔 채 잠들 수 없으므로 락 없이 commit 호출
+    // call commit w/o holding locks, since not allowed to sleep with locks.
     commit();
     acquire(&log.lock);
     log.committing = 0;
-    wakeup(&log);                       // 커밋이 끝났음을 알림
+    wakeup(&log);                       // Notify commit completion
     release(&log.lock);
   }
 }
@@ -461,9 +461,9 @@ end_op(void)
 ### 3.3 log_write()와 흡수
 
 ```c
-// 호출자가 b->data를 고쳤고 버퍼 사용을 마침
-// 블록 번호를 기록하고 refcnt를 늘려 캐시에 고정
-// 실제 디스크 쓰기는 commit()/write_log()가 수행
+// Caller has modified b->data and is done with the buffer.
+// Record the block number and pin in the cache by increasing refcnt.
+// commit()/write_log() will do the disk write.
 void
 log_write(struct buf *b)
 {
@@ -476,11 +476,11 @@ log_write(struct buf *b)
     panic("log_write outside of trans");
 
   for (i = 0; i < log.lh.n; i++) {
-    if (log.lh.block[i] == b->blockno)   // 로그 흡수
+    if (log.lh.block[i] == b->blockno)   // log absorption
       break;
   }
   log.lh.block[i] = b->blockno;
-  if (i == log.lh.n) {  // 로그에 새 블록을 추가하는가?
+  if (i == log.lh.n) {  // Add new block to log?
     bpin(b);
     log.lh.n++;
   }
@@ -499,11 +499,11 @@ static void
 commit()
 {
   if (log.lh.n > 0) {
-    write_log();     // [1] 바뀐 블록을 캐시에서 로그 영역으로 쓰기
-    write_head();    // [2] 헤더를 디스크에 쓰기 -- 실제 커밋 지점
-    install_trans(0); // [3] 로그의 블록을 실제 위치에 설치
+    write_log();     // [1] Write modified blocks from cache to log
+    write_head();    // [2] Write header to disk -- the real commit
+    install_trans(0); // [3] Now install writes to home locations
     log.lh.n = 0;
-    write_head();    // [4] 로그에서 트랜잭션 지우기
+    write_head();    // [4] Erase the transaction from the log
   }
 }
 ```
@@ -521,14 +521,14 @@ commit()
 
 ```text
   commit() {
-    write_log();       // [1] 데이터를 로그에 쓰기
-    ────────── 전원 차단 지점 A ──────────
-    write_head();      // [2] 헤더에 n 쓰기 <- 커밋 지점
-    ────────── 전원 차단 지점 B ──────────
-    install_trans(0);  // [3] 데이터를 실제 위치로 복사
-    ────────── 전원 차단 지점 C ──────────
+    write_log();       // [1] Write data to log
+    ────────── Power loss point A ──────────
+    write_head();      // [2] Write n to header <- commit point
+    ────────── Power loss point B ──────────
+    install_trans(0);  // [3] Copy data to home location
+    ────────── Power loss point C ──────────
     log.lh.n = 0;
-    write_head();      // [4] 로그 지우기
+    write_head();      // [4] Erase log
   }
 ```
 
@@ -547,9 +547,9 @@ static void
 recover_from_log(void)
 {
   read_head();
-  install_trans(1); // 커밋되었으면 로그에서 디스크로 복사
+  install_trans(1); // if committed, copy from log to disk
   log.lh.n = 0;
-  write_head(); // 로그 지우기
+  write_head(); // clear the log
 }
 ```
 
@@ -566,40 +566,40 @@ recover_from_log(void)
 ### 4.1 open()의 호출 사슬
 
 ```text
-  사용자: open("newfile", O_CREATE|O_RDWR)
+  User: open("newfile", O_CREATE|O_RDWR)
     |
     v
   [sysfile.c] sys_open()
-    |-- begin_op()                       // 트랜잭션 시작
+    |-- begin_op()                       // Start transaction
     |-- create("newfile", T_FILE, 0, 0)
-    |     |-- nameiparent("newfile")     // 부모 디렉토리(/)의 아이노드 찾기
-    |     |-- ilock(dp)                  // 부모 디렉토리 잠금
-    |     |-- dirlookup(dp, "newfile")   // 이미 있는지 검사
-    |     |-- ialloc(dev, T_FILE)        // 새 아이노드 할당 *
-    |     |     |-- bread(dev, IBLOCK(inum))  // 아이노드 블록 읽기
-    |     |     |-- log_write(bp)             // 바뀐 블록을 로그에 기록
+    |     |-- nameiparent("newfile")     // Find parent directory (/) inode
+    |     |-- ilock(dp)                  // Lock parent directory
+    |     |-- dirlookup(dp, "newfile")   // Check if already exists
+    |     |-- ialloc(dev, T_FILE)        // Allocate new inode *
+    |     |     |-- bread(dev, IBLOCK(inum))  // Read inode block
+    |     |     |-- log_write(bp)             // Log modified block
     |     |     `-- brelse(bp)
-    |     |-- ilock(ip)                  // 새 아이노드 잠금
-    |     |-- iupdate(ip)                // nlink=1을 디스크에 기록
+    |     |-- ilock(ip)                  // Lock new inode
+    |     |-- iupdate(ip)                // Write nlink=1 to disk
     |     |     |-- bread(...)
     |     |     |-- log_write(...)
     |     |     `-- brelse(...)
-    |     |-- dirlink(dp, "newfile", ip->inum)  // 디렉토리에 엔트리 추가 *
-    |     |     `-- writei(dp, ...)      // 디렉토리 아이노드에 쓰기
-    |     |           |-- bmap(dp, ...)  // 블록 매핑 (필요하면 balloc)
+    |     |-- dirlink(dp, "newfile", ip->inum)  // Add entry to directory *
+    |     |     `-- writei(dp, ...)      // Write to directory inode
+    |     |           |-- bmap(dp, ...)  // Block mapping (balloc if needed)
     |     |           |-- bread(...)
     |     |           |-- log_write(...)
     |     |           `-- brelse(...)
-    |     `-- iunlockput(dp)             // 부모 디렉토리 해제
+    |     `-- iunlockput(dp)             // Release parent directory
     |
-    |-- filealloc()                      // 시스템 전체 파일 테이블의 칸 할당
-    |-- fdalloc(f)                       // 프로세스 파일 디스크립터 테이블의 칸 할당
+    |-- filealloc()                      // Allocate slot in system-wide file table
+    |-- fdalloc(f)                       // Allocate slot in process file descriptor table
     |-- f->type = FD_INODE
     |-- f->ip = ip
     |-- f->readable = 1, f->writable = 1
-    |-- iunlock(ip)                      // 아이노드 잠금 해제 (참조는 유지)
-    |-- end_op()                         // 트랜잭션 끝 -> 커밋
-    `-- return fd                        // 파일 디스크립터 반환
+    |-- iunlock(ip)                      // Unlock inode (reference retained)
+    |-- end_op()                         // End transaction -> commit
+    `-- return fd                        // Return file descriptor
 ```
 
 *그림 6. O_CREATE로 open()을 호출했을 때의 호출 사슬*
@@ -627,13 +627,13 @@ sys_open(void)
   begin_op();
 
   if(omode & O_CREATE){
-    ip = create(path, T_FILE, 0, 0);   // 잠긴 상태로 반환
+    ip = create(path, T_FILE, 0, 0);   // Returned in locked state
     if(ip == 0){
       end_op();
       return -1;
     }
   } else {
-    // ... 기존 파일 열기: namei(path), ilock(ip) ...
+    // ... open existing file: namei(path), ilock(ip) ...
   }
 
   if((f = filealloc()) == 0 || (fd = fdalloc(f)) < 0){
@@ -664,21 +664,21 @@ create(char *path, short type, short major, short minor)
   struct inode *ip, *dp;
   char name[DIRSIZ];
 
-  if((dp = nameiparent(path, name)) == 0)   // 부모 디렉토리의 아이노드
+  if((dp = nameiparent(path, name)) == 0)   // Parent directory inode
     return 0;
 
   ilock(dp);
 
-  if((ip = dirlookup(dp, name, 0)) != 0){   // 이미 있는지 검사
+  if((ip = dirlookup(dp, name, 0)) != 0){   // Check if already exists
     iunlockput(dp);
     ilock(ip);
     if(type == T_FILE && (ip->type == T_FILE || ip->type == T_DEVICE))
-      return ip;                            // 기존 파일 반환
+      return ip;                            // Return existing file
     iunlockput(ip);
     return 0;
   }
 
-  if((ip = ialloc(dp->dev, type)) == 0){    // 새 아이노드 할당
+  if((ip = ialloc(dp->dev, type)) == 0){    // Allocate new inode
     iunlockput(dp);
     return 0;
   }
@@ -687,29 +687,29 @@ create(char *path, short type, short major, short minor)
   ip->major = major;
   ip->minor = minor;
   ip->nlink = 1;
-  iupdate(ip);                              // 디스크에 기록
+  iupdate(ip);                              // Write to disk
 
-  if(type == T_DIR){  // "."과 ".." 엔트리 생성
-    // "."에는 ip->nlink++ 없음: 순환 참조 수 방지
+  if(type == T_DIR){  // Create . and .. entries.
+    // No ip->nlink++ for ".": avoid cyclic ref count.
     if(dirlink(ip, ".", ip->inum) < 0 || dirlink(ip, "..", dp->inum) < 0)
       goto fail;
   }
 
-  if(dirlink(dp, name, ip->inum) < 0)       // 디렉토리에 엔트리 추가
+  if(dirlink(dp, name, ip->inum) < 0)       // Add entry to directory
     goto fail;
 
   if(type == T_DIR){
-    // 이제 성공이 보장되므로
-    dp->nlink++;  // ".."에 대한 몫
+    // now that success is guaranteed:
+    dp->nlink++;  // for ".."
     iupdate(dp);
   }
 
   iunlockput(dp);
 
-  return ip;                                // 잠긴 상태로 반환
+  return ip;                                // Returned in locked state
 
  fail:
-  // 무언가 잘못되었으므로 ip를 해제
+  // something went wrong. de-allocate ip.
   ip->nlink = 0;
   iupdate(ip);
   iunlockput(ip);
@@ -723,32 +723,32 @@ create(char *path, short type, short major, short minor)
 ### 4.3 write()의 경로
 
 ```text
-  사용자: write(fd, "hello", 5)
+  User: write(fd, "hello", 5)
     |
     v
   [sysfile.c] sys_write()
-    |-- argfd(0, 0, &f)                  // fd -> struct file*
+    |-- argfd(0, 0, &f)                  // Convert fd -> struct file*
     `-- filewrite(f, addr, 5)
           |
           v
         [file.c] filewrite()
-          |-- begin_op()                 // 트랜잭션 시작
-          |-- ilock(f->ip)               // 아이노드 잠금
+          |-- begin_op()                 // Start transaction
+          |-- ilock(f->ip)               // Lock inode
           |-- writei(f->ip, 1, addr, f->off, n)
           |     |
           |     v
           |   [fs.c] writei()
-          |     |-- bmap(ip, off/BSIZE)  // 논리 블록 -> 물리 블록
-          |     |     `-- balloc()       // 필요하면 새 블록 할당
-          |     |-- bread(ip->dev, addr) // 블록 읽기
-          |     |-- either_copyin(...)   // 사용자 데이터 -> 버퍼
-          |     |-- log_write(bp)        // 로그에 기록
-          |     |-- brelse(bp)           // 버퍼 해제
-          |     `-- iupdate(ip)          // 아이노드의 크기 갱신
+          |     |-- bmap(ip, off/BSIZE)  // Logical block -> physical block
+          |     |     `-- balloc()       // Allocate new block if needed
+          |     |-- bread(ip->dev, addr) // Read block
+          |     |-- either_copyin(...)   // Copy user data -> buffer
+          |     |-- log_write(bp)        // Schedule log write
+          |     |-- brelse(bp)           // Release buffer
+          |     `-- iupdate(ip)          // Update inode's size
           |
-          |-- f->off += r                // 파일 오프셋 갱신
-          |-- iunlock(f->ip)             // 아이노드 잠금 해제
-          `-- end_op()                   // 트랜잭션 끝 -> 커밋
+          |-- f->off += r                // Update file offset
+          |-- iunlock(f->ip)             // Unlock inode
+          `-- end_op()                   // End transaction -> commit
 ```
 
 *그림 7. write() 시스템 콜이 데이터 블록에 이르는 경로*
@@ -756,10 +756,10 @@ create(char *path, short type, short major, short minor)
 `filewrite()`는 큰 쓰기를 여러 트랜잭션으로 나눈다.
 
 ```c
-    // 최대 로그 트랜잭션 크기를 넘지 않도록
-    // 몇 블록씩 나누어 쓰기, 아이노드, 간접 블록,
-    // 할당 블록, 정렬되지 않은 쓰기를 위한
-    // 여유 블록 2개 포함
+    // write a few blocks at a time to avoid exceeding
+    // the maximum log transaction size, including
+    // i-node, indirect block, allocation blocks,
+    // and 2 blocks of slop for non-aligned writes.
     int max = ((MAXOPBLOCKS-1-1-2) / 2) * BSIZE;
     int i = 0;
     while(i < n){
@@ -775,7 +775,7 @@ create(char *path, short type, short major, short minor)
       end_op();
 
       if(r != n1){
-        // writei의 오류
+        // error from writei
         break;
       }
       i += r;
@@ -787,7 +787,7 @@ create(char *path, short type, short major, short minor)
 ### 4.4 read()의 경로
 
 ```text
-  사용자: read(fd, buf, 5)
+  User: read(fd, buf, 5)
     |
     v
   [sysfile.c] sys_read()
@@ -800,9 +800,9 @@ create(char *path, short type, short major, short minor)
           |     |
           |     v
           |   [fs.c] readi()
-          |     |-- bmap(ip, off/BSIZE)     // 논리 블록 -> 물리 블록
-          |     |-- bread(ip->dev, addr)    // 블록 읽기 (캐시 확인)
-          |     |-- either_copyout(...)     // 버퍼 -> 사용자 공간
+          |     |-- bmap(ip, off/BSIZE)     // Logical block -> physical block
+          |     |-- bread(ip->dev, addr)    // Read block (check cache)
+          |     |-- either_copyout(...)     // Copy buffer -> user space
           |     `-- brelse(bp)
           |
           |-- f->off += r
@@ -818,17 +818,17 @@ create(char *path, short type, short major, short minor)
 `lab3_fs_trace.c`는 파일 생성, 쓰기, 닫기, 다시 열기, 읽기, 검증, 디렉토리 생성, 중첩 파일 생성, 삭제를 단계별로 수행하며 각 단계의 호출 경로를 출력하는 xv6 사용자 프로그램이다. 9주차 실습 4.3절과 같은 방법으로 `user/fs_trace.c`로 복사하고 `UPROGS`에 `$U/_fs_trace\`를 추가해 실행한다. 각 단계의 핵심 호출은 다음과 같다.
 
 ```c
-fd = open("testfile.txt", O_CREATE | O_RDWR);      // [1단계] sys_open -> create -> ialloc + dirlink
-print_stat("testfile.txt");                        // fstat()으로 type, ino, nlink, size 출력
-write(fd, "Hello, xv6 file system!\n", 24);        // [2단계] 첫 쓰기: bmap이 balloc 호출
-write(fd, "Second write to file.\n", 22);          // [3단계] 같은 블록에 이어 쓰기
-close(fd);                                         // [4단계] fileclose -> iput
-fd = open("testfile.txt", O_RDONLY);               // [5단계] namei -> dirlookup
-n = read(fd, buf, sizeof(buf) - 1);                // [6단계] readi -> bread
-/* [7단계] 읽은 내용과 쓴 내용 비교 */
-mkdir("testdir");                                  // [8단계] create(T_DIR) + "." + ".."
-fd = open("testdir/inner.txt", O_CREATE | O_RDWR); // [9단계] namex가 경로를 나누어 따라감
-unlink("testdir/inner.txt");                       // [10단계] 엔트리 지우기, nlink 감소
+fd = open("testfile.txt", O_CREATE | O_RDWR);      // [Step 1] sys_open -> create -> ialloc + dirlink
+print_stat("testfile.txt");                        // print type, ino, nlink, size with fstat()
+write(fd, "Hello, xv6 file system!\n", 24);        // [Step 2] first write: bmap calls balloc
+write(fd, "Second write to file.\n", 22);          // [Step 3] write on into the same block
+close(fd);                                         // [Step 4] fileclose -> iput
+fd = open("testfile.txt", O_RDONLY);               // [Step 5] namei -> dirlookup
+n = read(fd, buf, sizeof(buf) - 1);                // [Step 6] readi -> bread
+/* [Step 7] compare what was read with what was written */
+mkdir("testdir");                                  // [Step 8] create(T_DIR) + "." + ".."
+fd = open("testdir/inner.txt", O_CREATE | O_RDWR); // [Step 9] namex splits and follows the path
+unlink("testdir/inner.txt");                       // [Step 10] clear the entry, decrement nlink
 ```
 
 실행 결과에서 각 단계의 결과 부분은 다음과 같다(나머지 출력은 `...`로 줄임).
@@ -901,23 +901,23 @@ xv6 아이노드의 블록 주소 배열은 다음과 같다.
 ```text
   struct dinode {
     ...
-    uint addrs[NDIRECT+1];   // addrs[0..11]: 직접 블록
-  };                          // addrs[12]:    간접 블록 포인터
+    uint addrs[NDIRECT+1];   // addrs[0..11]: direct blocks
+  };                          // addrs[12]:    indirect block pointer
 
-  addrs[0]  -> 데이터 블록 0     -+
-  addrs[1]  -> 데이터 블록 1      |
-  addrs[2]  -> 데이터 블록 2      | 직접 블록 12개
-  ...                             | = 12 * 1024 = 12,288바이트
-  addrs[11] -> 데이터 블록 11    -+
+  addrs[0]  -> data block 0     -+
+  addrs[1]  -> data block 1      |
+  addrs[2]  -> data block 2      | 12 direct blocks
+  ...                             | = 12 * 1024 = 12,288 bytes
+  addrs[11] -> data block 11    -+
 
-  addrs[12] -> [간접 블록] -------+
+  addrs[12] -> [indirect block] -+
                   |               |
-                  v               | 간접 블록이 가리키는 블록 256개
-              +--------+          | = 256 * 1024 = 262,144바이트
-              | addr 0 | -> 데이터 블록 12
-              | addr 1 | -> 데이터 블록 13
+                  v               | 256 blocks pointed to by the indirect block
+              +--------+          | = 256 * 1024 = 262,144 bytes
+              | addr 0 | -> data block 12
+              | addr 1 | -> data block 13
               | ...    |
-              |addr 255| -> 데이터 블록 267
+              |addr 255| -> data block 267
               +--------+          |
                                  -+
 ```
@@ -927,8 +927,8 @@ xv6 아이노드의 블록 주소 배열은 다음과 같다.
 ```text
   NDIRECT   = 12
   NINDIRECT = BSIZE / sizeof(uint) = 1024 / 4 = 256
-  MAXFILE   = NDIRECT + NINDIRECT = 12 + 256 = 268블록
-  최대 파일 크기 = 268 * 1024바이트 = 274,432바이트 (268 KB)
+  MAXFILE   = NDIRECT + NINDIRECT = 12 + 256 = 268 blocks
+  Maximum file size = 268 * 1024 bytes = 274,432 bytes (268 KB)
 ```
 
 `writei()`는 `off + n > MAXFILE*BSIZE`이면 -1을 반환하므로, 274,432바이트를 넘는 쓰기는 실패한다.
@@ -944,10 +944,10 @@ bmap(struct inode *ip, uint bn)
   uint addr, *a;
   struct buf *bp;
 
-  // 직접 블록 (bn = 0..11)
+  // Direct blocks (bn = 0..11)
   if(bn < NDIRECT){
     if((addr = ip->addrs[bn]) == 0){
-      addr = balloc(ip->dev);      // 아직 없으면 할당
+      addr = balloc(ip->dev);      // Allocate if not yet allocated
       if(addr == 0)
         return 0;
       ip->addrs[bn] = addr;
@@ -956,9 +956,9 @@ bmap(struct inode *ip, uint bn)
   }
   bn -= NDIRECT;
 
-  // 간접 블록 (bn = 0..255, 원래 번호로는 12..267)
+  // Indirect blocks (bn = 0..255, originally 12..267)
   if(bn < NINDIRECT){
-    // 간접 블록을 읽고, 없으면 할당
+    // Load indirect block, allocating if necessary.
     if((addr = ip->addrs[NDIRECT]) == 0){
       addr = balloc(ip->dev);
       if(addr == 0)
@@ -968,7 +968,7 @@ bmap(struct inode *ip, uint bn)
     bp = bread(ip->dev, addr);
     a = (uint*)bp->data;
     if((addr = a[bn]) == 0){
-      addr = balloc(ip->dev);      // 데이터 블록 할당
+      addr = balloc(ip->dev);      // Allocate data block
       if(addr){
         a[bn] = addr;
         log_write(bp);
@@ -978,7 +978,7 @@ bmap(struct inode *ip, uint bn)
     return addr;
   }
 
-  panic("bmap: out of range");     // 268블록을 넘으면 오류
+  panic("bmap: out of range");     // Error if exceeding 268 blocks
 }
 ```
 
@@ -989,32 +989,32 @@ bmap(struct inode *ip, uint bn)
 `addrs[]`에 **이중 간접(double indirect)** 포인터를 하나 더하면 다음과 같다.
 
 ```text
-  addrs[0..11]  : 직접 블록 12개
-  addrs[12]     : 간접 블록 1개 -> 데이터 블록 256개
-  addrs[13]     : 이중 간접 블록 1개 (새로 추가)
+  addrs[0..11]  : 12 direct blocks
+  addrs[12]     : 1 indirect block -> 256 data blocks
+  addrs[13]     : 1 double-indirect block (newly added)
                      |
                      v
                  +--------+
-                 | ptr 0  | -> [간접 블록 0]   -> 데이터 블록 256개
-                 | ptr 1  | -> [간접 블록 1]   -> 데이터 블록 256개
+                 | ptr 0  | -> [indirect block 0]   -> 256 data blocks
+                 | ptr 1  | -> [indirect block 1]   -> 256 data blocks
                  | ...    |
-                 |ptr 255 | -> [간접 블록 255] -> 데이터 블록 256개
+                 |ptr 255 | -> [indirect block 255] -> 256 data blocks
                  +--------+
-                  포인터 256개 * 데이터 블록 256개 = 65,536블록
+                  256 pointers * 256 data blocks = 65,536 blocks
 ```
 
 *그림 10. 이중 간접 블록을 더한 아이노드의 블록 주소 구조*
 
 ```text
-  직접 블록:              12블록
-  간접 블록:             256블록
-  이중 간접: 256 * 256 = 65,536블록
+  Direct blocks:              12 blocks
+  Indirect blocks:           256 blocks
+  Double indirect: 256 * 256 = 65,536 blocks
   ──────────────────────────────
-  합계:                65,804블록
+  Total:                   65,804 blocks
 
-  최대 파일 크기 = 65,804 * 1024바이트
-               = 67,383,296바이트
-               (약 64.26 MB)
+  Maximum file size = 65,804 * 1024 bytes
+                    = 67,383,296 bytes
+                    (about 64.26 MB)
 ```
 
 이를 위해 `dinode`와 메모리 아이노드(`kernel/file.h`의 `struct inode`)의 `addrs[]`를 `addrs[NDIRECT+2]`(크기 14)로 바꾸고, `addrs[12]`를 간접 블록에, `addrs[13]`을 이중 간접 블록에 쓴다. `MAXFILE` 매크로도 `NDIRECT + NINDIRECT + NINDIRECT*NINDIRECT`로 바꾼다.
@@ -1024,12 +1024,12 @@ bmap(struct inode *ip, uint bn)
 여기에 삼중 간접 블록까지 더하면 최대 크기는 다음과 같다.
 
 ```text
-  직접:                     12블록
-  간접:                    256블록
-  이중 간접: 256 * 256 =   65,536블록
-  삼중 간접: 256^3     = 16,777,216블록
-  합계:                  16,843,020블록
-  = 16,843,020 * 1024바이트 = 17,247,252,480바이트 (약 16.06 GB)
+  Direct:                        12 blocks
+  Indirect:                     256 blocks
+  Double indirect: 256 * 256 =   65,536 blocks
+  Triple indirect: 256^3     = 16,777,216 blocks
+  Total:                      16,843,020 blocks
+  = 16,843,020 * 1024 bytes = 17,247,252,480 bytes (about 16.06 GB)
 ```
 
 | 단계 | 계산 | 최대 크기 |
@@ -1052,13 +1052,13 @@ bmap(struct inode *ip, uint bn)
 ```c
 static uint bmap(struct inode *ip, uint bn)
 {
-  // ... 기존의 직접, 간접 블록 코드 ...
+  // ... existing direct, single indirect code ...
 
   bn -= NINDIRECT;
 
-  // 이중 간접 (bn = 0 .. NINDIRECT*NINDIRECT - 1)
+  // Double indirect (bn = 0 .. NINDIRECT*NINDIRECT - 1)
   if(bn < NINDIRECT * NINDIRECT){
-    // 1단계: 이중 간접 블록 자체를 읽기
+    // Stage 1: Load the double indirect block itself
     if((addr = ip->addrs[NDIRECT+1]) == 0){
       addr = balloc(ip->dev);
       ip->addrs[NDIRECT+1] = addr;
@@ -1066,7 +1066,7 @@ static uint bmap(struct inode *ip, uint bn)
     bp = bread(ip->dev, addr);
     a = (uint*)bp->data;
 
-    // 2단계: 중간 간접 블록(bn/NINDIRECT번째)을 읽기
+    // Stage 2: Load the intermediate indirect block (the bn/NINDIRECT-th one)
     uint idx1 = bn / NINDIRECT;
     if((addr = a[idx1]) == 0){
       addr = balloc(ip->dev);
@@ -1075,7 +1075,7 @@ static uint bmap(struct inode *ip, uint bn)
     }
     brelse(bp);
 
-    // 3단계: 최종 데이터 블록
+    // Stage 3: Final data block
     bp = bread(ip->dev, addr);
     a = (uint*)bp->data;
     uint idx2 = bn % NINDIRECT;

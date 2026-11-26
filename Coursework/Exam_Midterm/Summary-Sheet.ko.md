@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Summary-Sheet.md) | [한국어](Summary-Sheet.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 
 ---
 
@@ -161,14 +161,14 @@ Register < L1/L2 Cache < RAM < SSD < HDD
 
 ### 메모리 레이아웃
 ```text
-[↑ 높은 주소]
-Stack   ─ 아래로 성장 (함수 호출)
+[↑ high address]
+Stack   ─ grows down (function calls)
   ↕
-Heap    ─ 위로 성장 (malloc)
-BSS     ─ 초기화 안 된 전역 (0으로 자동 초기화)
-Data    ─ 초기화된 전역
-Text    ─ 실행 코드
-[↓ 낮은 주소]
+Heap    ─ grows up (malloc)
+BSS     ─ uninitialized globals (zero-initialized automatically)
+Data    ─ initialized globals
+Text    ─ executable code
+[↓ low address]
 ```
 
 *그림 3. 프로세스의 메모리 레이아웃*
@@ -218,11 +218,11 @@ stateDiagram-v2
 ### fork + exec + wait 패턴
 ```c
 pid_t pid = fork();
-if (pid == 0) {                          // 자식
+if (pid == 0) {                          // child
     execlp("/bin/ls", "ls", "-l", NULL);
-    perror("exec"); exit(1);             // exec 성공하면 도달 X
-} else if (pid > 0) {                    // 부모
-    wait(NULL);                          // 자식 종료 대기
+    perror("exec"); exit(1);             // not reached if exec succeeds
+} else if (pid > 0) {                    // parent
+    wait(NULL);                          // wait for the child to exit
 }
 ```
 
@@ -300,21 +300,21 @@ if (pid == 0) {                          // 자식
 int fd = shm_open("name", O_CREAT|O_RDWR, 0666);
 ftruncate(fd, SIZE);
 char *ptr = mmap(0, SIZE, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
-// 작업...
+// work...
 munmap(ptr, SIZE);
 shm_unlink("name");
-// 컴파일: gcc -lrt
+// compile: gcc -lrt
 ```
 
 ### 파이프(Pipe)
 ```c
 int fd[2];
 pipe(fd);           // fd[0]=read, fd[1]=write
-// 자식:
-close(fd[0]);       // 사용 안 할 끝 반드시 close!
-write(fd[1], msg, strlen(msg)+1);  // +1 = null 포함
+// child:
+close(fd[0]);       // always close the unused end!
+write(fd[1], msg, strlen(msg)+1);  // +1 = include the null terminator
 close(fd[1]);
-// 부모:
+// parent:
 close(fd[1]);
 read(fd[0], buf, BUFSIZ);
 close(fd[0]);
@@ -324,7 +324,7 @@ close(fd[0]);
 
 ### 명명 파이프 (FIFO)
 ```c
-mkfifo("/tmp/my_fifo", 0666);  // 생성
+mkfifo("/tmp/my_fifo", 0666);  // create
 int fd = open("/tmp/my_fifo", O_WRONLY);
 ```
 
@@ -341,7 +341,7 @@ int fd = open("/tmp/my_fifo", O_WRONLY);
 int fd = open("out.txt", O_WRONLY|O_CREAT|O_TRUNC, 0644);
 dup2(fd, STDOUT_FILENO);   // stdout → out.txt
 close(fd);
-printf("redirected");       // out.txt에 기록
+printf("redirected");       // written to out.txt
 ```
 
 ### 셸 `ls | wc -l` 구현 요점
@@ -438,7 +438,7 @@ int pthread_attr_init(pthread_attr_t*);
 
 ### 경쟁 조건(Race Condition)과 해결
 ```c
-global_sum += x;  // LOAD-ADD-STORE 비원자 → 업데이트 손실
+global_sum += x;  // LOAD-ADD-STORE is not atomic → lost update
 ```
 **해결:**
 - 별도 저장소 `partial_sum[id]` (실용적 1순위)
@@ -447,11 +447,11 @@ global_sum += x;  // LOAD-ADD-STORE 비원자 → 업데이트 손실
 
 ### 인자 전달 함정
 ```c
-// ❌ 위험: 모든 스레드가 같은 &i 공유
+// [X] Dangerous: all threads share the same &i
 for (int i = 0; i < N; i++)
     pthread_create(&t[i], NULL, f, &i);
 
-// ✅ 올바름
+// [O] Correct
 int ids[N];
 for (int i = 0; i < N; i++) {
     ids[i] = i;
@@ -461,10 +461,10 @@ for (int i = 0; i < N; i++) {
 
 ### Java 스레드
 ```java
-// 권장: Runnable 구현 (Thread 상속은 다중 상속 제한)
-new Thread(() -> { /* 람다 */ }).start();
+// Recommended: implement Runnable (extending Thread blocks other inheritance)
+new Thread(() -> { /* lambda */ }).start();
 
-// Executor 프레임워크
+// Executor framework
 ExecutorService pool = Executors.newFixedThreadPool(4);
 Future<Integer> f = pool.submit(new Callable<Integer>() {...});
 int ans = f.get();
@@ -506,13 +506,13 @@ pool.shutdown();
 
 ### OpenMP 주요 지시어
 ```c
-#pragma omp parallel                    // 병렬 영역
-#pragma omp parallel for                // 루프 분할
-#pragma omp parallel for reduction(+:s) // 합계 안전 결합
-// 절: shared(), private(), reduction(op:var)
-// 연산자: + - * & | ^ && || max min
-// 함수: omp_get_thread_num(), omp_get_num_threads(), omp_get_wtime()
-// 컴파일: gcc -fopenmp
+#pragma omp parallel                    // parallel region
+#pragma omp parallel for                // split the loop
+#pragma omp parallel for reduction(+:s) // safely combine the sum
+// clauses: shared(), private(), reduction(op:var)
+// operators: + - * & | ^ && || max min
+// functions: omp_get_thread_num(), omp_get_num_threads(), omp_get_wtime()
+// compile: gcc -fopenmp
 ```
 
 > **참고:** OpenMP `reduction` 절이 지원하는 연산자는 `+`, `-`, `*`, `&`, `|`, `^`, `&&`, `||`, `max`, `min`이며, 나눗셈 `/`는 지원하지 않는다.
@@ -806,11 +806,11 @@ $$ \tau_{n+1} = \alpha t_n + (1-\alpha)\tau_n $$
 
 ### 프로세스
 ```c
-pid_t fork(void);                     // 0=자식, >0=자식PID, <0=오류
-int execlp(const char *file, ...);    // PATH 검색, NULL 종결
+pid_t fork(void);                     // 0=child, >0=child PID, <0=error
+int execlp(const char *file, ...);    // searches PATH, NULL-terminated
 int execvp(const char *file, char *const argv[]);
-pid_t wait(int *status);              // 자식 종료 대기
-pid_t waitpid(pid_t, int *, int);     // 특정 자식
+pid_t wait(int *status);              // wait for a child to exit
+pid_t waitpid(pid_t, int *, int);     // specific child
 void exit(int status);
 pid_t getpid(void);
 pid_t getppid(void);
@@ -850,12 +850,12 @@ void pthread_testcancel(void);
 void pthread_cleanup_push(void (*)(void*), void *);
 void pthread_cleanup_pop(int execute);
 
-// Mutex (9주차)
+// Mutex (Week 9)
 int pthread_mutex_init(pthread_mutex_t *, const pthread_mutexattr_t *);
 int pthread_mutex_lock(pthread_mutex_t *);
 int pthread_mutex_unlock(pthread_mutex_t *);
 
-// Condition Variable (9주차)
+// Condition Variable (Week 9)
 int pthread_cond_wait(pthread_cond_t *, pthread_mutex_t *);
 int pthread_cond_signal(pthread_cond_t *);
 int pthread_cond_broadcast(pthread_cond_t *);
@@ -870,8 +870,8 @@ int pthread_sigmask(int how, const sigset_t *set, sigset_t *oldset);
 gcc -Wall -pthread -o prog prog.c          # pthreads
 gcc -Wall -fopenmp -o prog prog.c          # OpenMP
 gcc -Wall -lrt -o prog prog.c              # POSIX RT (shm_open)
-# 환경변수
-OMP_NUM_THREADS=4 ./prog                   # OpenMP 스레드(Thread) 수
+# environment variable
+OMP_NUM_THREADS=4 ./prog                   # number of OpenMP threads
 ```
 
 ---
@@ -1016,11 +1016,11 @@ N→∞ 에서 ≈ **0.693** (69.3%)
 
 ### 깊은 이해 답안 템플릿
 ```text
-[정의 1문장] + [왜 이렇게 설계했나 1문장]
-+ [메커니즘/작동 원리 2~3문장]
-+ [구체적 예시 1개]
-+ [트레이드오프 or 한계 1문장]
-+ [다른 개념과 연결 1문장]
+[1 sentence of definition] + [1 sentence on why it was designed this way]
++ [2-3 sentences on mechanism/how it works]
++ [1 concrete example]
++ [1 sentence on a tradeoff or limitation]
++ [1 sentence connecting to another concept]
 ```
 
 ### 예: 시스템 콜이 왜 필요한가를 묻는 문제의 답안

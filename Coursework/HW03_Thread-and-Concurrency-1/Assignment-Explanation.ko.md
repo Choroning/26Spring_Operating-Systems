@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Assignment-Explanation.md) | [한국어](Assignment-Explanation.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 4 (4.1-4.4)
 
@@ -46,17 +46,17 @@
 
 ```text
 Coursework/HW03_Thread-and-Concurrency-1/
-├── Assignment-Explanation.ko.md    # 과제 해설 (한국어, 이 문서)
-├── Assignment-Explanation.md       # 과제 해설 (영어)
-├── Code-Walkthrough.ko.md          # 코드 총정리 (한국어)
-├── Code-Walkthrough.md             # 코드 총정리 (영어)
+├── Assignment-Explanation.ko.md    # Assignment explanation (Korean)
+├── Assignment-Explanation.md       # Assignment explanation (English, this document)
+├── Code-Walkthrough.ko.md          # Code walkthrough (Korean)
+├── Code-Walkthrough.md             # Code walkthrough (English)
 ├── Original/
-│   ├── Assignment.ko.md            # 과제 안내문 (한국어)
-│   ├── Assignment.md               # 과제 안내문 (영어)
+│   ├── Assignment.ko.md            # Assignment handout (Korean)
+│   ├── Assignment.md               # Assignment handout (English)
 │   └── skeleton/
-│       └── histogram.c             # 배포된 시작 코드
+│       └── histogram.c             # Distributed starter code
 └── Solution/
-    └── histogram.c                 # 제출한 풀이
+    └── histogram.c                 # Submitted solution
 ```
 
 *그림 1. HW3 과제의 디렉토리 구성*

@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lab.md) | [한국어](Concepts_Lab.ko.md)
 
-> **최종 수정일:** 2026-11-19
+> **최종 수정일:** 2026-11-27
 
 > **학습 목표:**
 > 1. RISC-V Sv39의 3단계 페이지 테이블 구조와 PTE 형식을 설명할 수 있다
@@ -88,10 +88,10 @@ graph LR
 ```text
   63        39 38       30 29       21 20       12 11          0
  +------------+-----------+-----------+-----------+-------------+
- |   미사용   |  VPN[2]   |  VPN[1]   |  VPN[0]   |   오프셋    |
- |  (25비트)  |  (9비트)  |  (9비트)  |  (9비트)  |  (12비트)   |
+ |   Unused   |  VPN[2]   |  VPN[1]   |  VPN[0]   |   Offset    |
+ | (25 bits)  | (9 bits)  | (9 bits)  | (9 bits)  |  (12 bits)  |
  +------------+-----------+-----------+-----------+-------------+
-  xv6에서 0    L2 인덱스   L1 인덱스   L0 인덱스   페이지 안 위치
+  0 in xv6     L2 index    L1 index    L0 index    page offset
 ```
 
 *그림 2. Sv39 가상 주소의 필드*
@@ -106,24 +106,24 @@ Sv39 규격은 39번에서 63번 비트가 38번 비트와 같기를 요구한�
 ### 1.3 3단계 주소 변환
 
 ```text
- satp 레지스터
- (L2 테이블의
-  물리 주소)
+ satp register
+ (physical address
+  of L2 table)
       |
       v
  +----------+      +----------+      +----------+
- | L2 테이블|      | L1 테이블|      | L0 테이블|
+ | L2 Table |      | L1 Table |      | L0 Table |
  |----------|      |----------|      |----------|
  |  PTE  0  |      |  PTE  0  |      |  PTE  0  |
  |  PTE  1  |      |  PTE  1  |      |  PTE  1  |
  |  ...     |      |  ...     |      |  ...     |
- |  PTE  i  |----->|  PTE  j  |----->|  PTE  k  |-----> 물리 페이지
- |  ...     |      |  ...     |      |  ...     |        + 오프셋
+ |  PTE  i  |----->|  PTE  j  |----->|  PTE  k  |-----> Physical page
+ |  ...     |      |  ...     |      |  ...     |        + offset
  |  PTE 511 |      |  PTE 511 |      |  PTE 511 |
  +----------+      +----------+      +----------+
 
   i = VPN[2]        j = VPN[1]        k = VPN[0]
-  (L2 인덱스)       (L1 인덱스)       (L0 인덱스)
+  (L2 index)        (L1 index)        (L0 index)
 ```
 
 *그림 3. Sv39의 3단계 페이지 테이블 탐색*
@@ -143,8 +143,8 @@ PTE(Page Table Entry)는 64비트이며, 물리 페이지 번호와 플래그 �
 ```text
   63      54 53                        10 9   8 7 6 5 4 3 2 1 0
  +----------+----------------------------+-----+-+-+-+-+-+-+-+-+
- |   예약   |   PPN (물리 페이지 번호)   | RSW |D|A|G|U|X|W|R|V|
- | (10비트) |          (44비트)          | (2) | | | | | | | | |
+ | Reserved | PPN (physical page number) | RSW |D|A|G|U|X|W|R|V|
+ |(10 bits) |         (44 bits)          | (2) | | | | | | | | |
  +----------+----------------------------+-----+-+-+-+-+-+-+-+-+
 ```
 
@@ -175,51 +175,51 @@ V가 1인 PTE는 R, W, X 비트에 따라 두 종류로 나뉜다.
 `kernel/riscv.h`는 PTE를 다루는 매크로를 정의한다.
 
 ```c
-#define PTE_V (1L << 0) // 유효
-#define PTE_R (1L << 1) // 읽기
-#define PTE_W (1L << 2) // 쓰기
-#define PTE_X (1L << 3) // 실행
-#define PTE_U (1L << 4) // 사용자 접근 가능
+#define PTE_V (1L << 0) // valid
+#define PTE_R (1L << 1) // read
+#define PTE_W (1L << 2) // write
+#define PTE_X (1L << 3) // execute
+#define PTE_U (1L << 4) // user can access
 
-// 물리 주소 -> PTE 형식: 하위 12비트 제거 후 왼쪽으로 10비트 이동
+// Physical address -> PTE format: remove lower 12 bits, shift left 10 bits
 #define PA2PTE(pa) ((((uint64)pa) >> 12) << 10)
 
-// PTE -> 물리 주소: 하위 10비트(플래그) 제거 후 왼쪽으로 12비트 이동
+// PTE -> Physical address: remove lower 10 bits (flags), shift left 12 bits
 #define PTE2PA(pte) (((pte) >> 10) << 12)
 
-// PTE에서 플래그(하위 10비트)만 추출
+// Extract only the flags from a PTE (lower 10 bits)
 #define PTE_FLAGS(pte) ((pte) & 0x3FF)
 
-// 가상 주소에서 레벨별 인덱스 추출
-#define PXMASK          0x1FF // 9비트
+// Extract the index for each level from a virtual address
+#define PXMASK          0x1FF // 9 bits
 #define PXSHIFT(level)  (PGSHIFT+(9*(level)))
 #define PX(level, va) ((((uint64) (va)) >> PXSHIFT(level)) & PXMASK)
-//   PX(2, va) -> 30번에서 38번 비트 추출 (L2 인덱스)
-//   PX(1, va) -> 21번에서 29번 비트 추출 (L1 인덱스)
-//   PX(0, va) -> 12번에서 20번 비트 추출 (L0 인덱스)
+//   PX(2, va) -> Extract bits 30 through 38 (L2 index)
+//   PX(1, va) -> Extract bits 21 through 29 (L1 index)
+//   PX(0, va) -> Extract bits 12 through 20 (L0 index)
 ```
 
 `PA2PTE()`와 `PTE2PA()`는 물리 주소와 PTE 사이에서 PPN의 위치를 옮긴다. 물리 주소의 하위 12비트는 페이지 안의 오프셋이므로 PTE에는 저장하지 않고, 그 자리에는 10비트의 플래그가 들어간다.
 
 ```text
- 물리 주소 (PA):
+ Physical address (PA):
   55                          12 11       0
  +------------------------------+---------+
- |         PPN (44비트)         | 오프셋  |
+ |        PPN (44 bits)         | offset  |
  +------------------------------+---------+
 
- PA >> 12 (오프셋 제거):
+ PA >> 12 (remove the offset):
   43                             0
  +-------------------------------+
- |         PPN (44비트)          |
+ |         PPN (44 bits)         |
  +-------------------------------+
 
- (PA >> 12) << 10 (플래그 자리 확보):
+ (PA >> 12) << 10 (make room for the flags):
   53                    10 9    0
  +------------------------+------+
- |      PPN (44비트)      | 0000 |
+ |     PPN (44 bits)      | 0000 |
  +------------------------+------+
-  = PTE 형식 (플래그 비트는 0)
+  = PTE format (flag bits are 0)
 ```
 
 *그림 5. PA2PTE()가 물리 주소를 PTE 형식으로 바꾸는 과정*
@@ -237,7 +237,7 @@ V가 1인 PTE는 R, W, X 비트에 따라 두 종류로 나뉜다.
 `kvmmake()`는 부팅할 때 커널 페이지 테이블을 만든다.
 
 ```c
-// 커널의 직접 매핑 페이지 테이블 생성
+// Make a direct-map page table for the kernel.
 pagetable_t
 kvmmake(void)
 {
@@ -246,26 +246,26 @@ kvmmake(void)
   kpgtbl = (pagetable_t) kalloc();
   memset(kpgtbl, 0, PGSIZE);
 
-  // uart 레지스터
+  // uart registers
   kvmmap(kpgtbl, UART0, UART0, PGSIZE, PTE_R | PTE_W);
 
-  // virtio mmio 디스크 인터페이스
+  // virtio mmio disk interface
   kvmmap(kpgtbl, VIRTIO0, VIRTIO0, PGSIZE, PTE_R | PTE_W);
 
   // PLIC
   kvmmap(kpgtbl, PLIC, PLIC, 0x4000000, PTE_R | PTE_W);
 
-  // 커널 코드를 실행 가능, 읽기 전용으로 매핑
+  // map kernel text executable and read-only.
   kvmmap(kpgtbl, KERNBASE, KERNBASE, (uint64)etext-KERNBASE, PTE_R | PTE_X);
 
-  // 커널 데이터와 사용할 물리 RAM을 매핑
+  // map kernel data and the physical RAM we'll make use of.
   kvmmap(kpgtbl, (uint64)etext, (uint64)etext, PHYSTOP-(uint64)etext, PTE_R | PTE_W);
 
-  // 트랩 진입과 복귀용 트램펄린을
-  // 커널의 가장 높은 가상 주소에 매핑
+  // map the trampoline for trap entry/exit to
+  // the highest virtual address in the kernel.
   kvmmap(kpgtbl, TRAMPOLINE, (uint64)trampoline, PGSIZE, PTE_R | PTE_X);
 
-  // 프로세스마다 커널 스택을 할당해 매핑
+  // allocate and map a kernel stack for each process.
   proc_mapstacks(kpgtbl);
 
   return kpgtbl;
@@ -280,7 +280,7 @@ kvmmake(void)
 #define PLIC      0x0c000000L
 #define KERNBASE  0x80000000L
 #define PHYSTOP   (KERNBASE + 128*1024*1024)  // = 0x88000000
-#define TRAMPOLINE (MAXVA - PGSIZE)           // 가상 주소 공간의 맨 위
+#define TRAMPOLINE (MAXVA - PGSIZE)           // Top of virtual address space
 #define TRAPFRAME  (TRAMPOLINE - PGSIZE)
 ```
 
@@ -356,9 +356,9 @@ graph TD
 ### 3.1 walk()
 
 ```c
-// 페이지 테이블 pagetable에서 가상 주소 va에 대응하는
-// PTE의 주소를 반환, alloc!=0이면
-// 필요한 페이지 테이블 페이지를 생성
+// Return the address of the PTE in page table pagetable
+// that corresponds to virtual address va.  If alloc!=0,
+// create any required page-table pages.
 pte_t *
 walk(pagetable_t pagetable, uint64 va, int alloc)
 {
@@ -403,11 +403,11 @@ offset =  0x80001234 & 0xFFF        = 0x234
 ```
 
 ```text
-  비트:  38       30 29       21 20       12 11          0
+  bits:  38       30 29       21 20       12 11          0
         +-----------+-----------+-----------+--------------+
         | 000000010 | 000000000 | 000000001 | 001000110100 |
         +-----------+-----------+-----------+--------------+
-         VPN[2] = 2  VPN[1] = 0  VPN[0] = 1  오프셋 = 0x234
+         VPN[2] = 2  VPN[1] = 0  VPN[0] = 1  offset = 0x234
 ```
 
 *그림 7. 가상 주소 0x80001234의 필드 분해*
@@ -415,16 +415,16 @@ offset =  0x80001234 & 0xFFF        = 0x234
 `walk()`는 이 주소에 대해 다음 순서로 실행된다.
 
 ```text
-1단계 (level=2): PX(2, 0x80001234) = 2
-                 L2 테이블[2]의 PTE를 읽음
-                 PTE가 유효하면 PTE2PA(PTE) = L1 테이블의 물리 주소
-2단계 (level=1): PX(1, 0x80001234) = 0
-                 L1 테이블[0]의 PTE를 읽음
-                 PTE가 유효하면 PTE2PA(PTE) = L0 테이블의 물리 주소
-3단계 (반복문 뒤): PX(0, 0x80001234) = 1
-                 L0 테이블[1]의 PTE 주소를 반환
+Step 1 (level=2): PX(2, 0x80001234) = 2
+                  Read the PTE at L2 table[2]
+                  If the PTE is valid, PTE2PA(PTE) = physical address of the L1 table
+Step 2 (level=1): PX(1, 0x80001234) = 0
+                  Read the PTE at L1 table[0]
+                  If the PTE is valid, PTE2PA(PTE) = physical address of the L0 table
+Step 3 (after the loop): PX(0, 0x80001234) = 1
+                  Return the address of the PTE at L0 table[1]
 
-최종 물리 주소 = PTE2PA(L0 PTE) + 0x234
+Final physical address = PTE2PA(L0 PTE) + 0x234
 ```
 
 이 주소는 커널 코드 영역(`KERNBASE` 이상, `etext` 미만)에 있고 직접 매핑되므로, 커널 페이지 테이블에서 `PTE2PA(L0 PTE)`는 0x80001000이고 최종 물리 주소는 가상 주소와 같은 0x80001234이다.
@@ -469,18 +469,18 @@ python3 lab2_va_translate.py 0x80001234
 출력은 레벨마다 들여쓰기를 달리해 유효한 PTE마다 인덱스, PTE 값, 물리 주소, 권한을 한 줄씩 보인다. `..`는 L2, `.. ..`는 L1, `.. .. ..`는 L0 단계이다. 다음 코드를 `kernel/vm.c`의 끝에 추가한다.
 
 ```c
-// 페이지 테이블의 유효한 항목을 재귀적으로 출력
-// level: 2 = L2(루트), 1 = L1(중간), 0 = L0(리프)
+// Recursively print the valid entries of a page table
+// level: 2 = L2 (root), 1 = L1 (middle), 0 = L0 (leaf)
 void
 vmprint_recursive(pagetable_t pagetable, int level)
 {
-  // 페이지 테이블 하나는 PTE 512개(8바이트 x 512 = 4096 = 한 페이지)
+  // A page table holds 512 PTEs (8 bytes x 512 = 4096 = one page)
   for(int i = 0; i < 512; i++){
     pte_t pte = pagetable[i];
     if(!(pte & PTE_V))
-      continue;           // 무효한 항목은 건너뜀
+      continue;           // Skip invalid entries
 
-    // 레벨이 깊을수록 들여쓰기를 늘림
+    // Deeper levels get deeper indentation
     for(int j = 2; j >= level; j--){
       printf(" ..");
     }
@@ -488,25 +488,25 @@ vmprint_recursive(pagetable_t pagetable, int level)
     uint64 pa = PTE2PA(pte);
     printf("%d: pte %p pa %p", i, (void *)pte, (void *)pa);
 
-    // R, W, X, U 플래그를 사람이 읽을 수 있게 출력
+    // Print the R, W, X, U flags in human-readable form
     printf(" [");
     if(pte & PTE_R) printf("R");
     if(pte & PTE_W) printf("W");
     if(pte & PTE_X) printf("X");
     if(pte & PTE_U) printf("U");
-    if((pte & (PTE_R|PTE_W|PTE_X)) == 0) printf("--");  // 비리프 PTE
+    if((pte & (PTE_R|PTE_W|PTE_X)) == 0) printf("--");  // Non-leaf PTE
     printf("]");
     printf("\n");
 
-    // 비리프 PTE(R=W=X=0)이면 다음 레벨 테이블로 재귀
-    // 커널은 직접 매핑이므로 PA를 그대로 포인터로 사용 가능
+    // For a non-leaf PTE (R=W=X=0), recurse into the next-level table
+    // The kernel is direct-mapped, so the PA can be used as a pointer
     if((pte & (PTE_R|PTE_W|PTE_X)) == 0){
       vmprint_recursive((pagetable_t)pa, level - 1);
     }
   }
 }
 
-// 프로세스의 페이지 테이블 전체를 출력
+// Print the entire page table of a process
 void
 vmprint(pagetable_t pagetable)
 {
@@ -528,7 +528,7 @@ void            vmprint(pagetable_t);
 `kernel/exec.c`의 `kexec()`에서 `return argc;` 바로 앞에 다음 코드를 추가한다. 첫 번째 프로세스(`init`, pid 1)의 페이지 테이블만 출력하도록 제한해 출력량을 줄인다.
 
 ```c
-  // 디버깅: 새 프로세스의 페이지 테이블 출력
+  // Debugging: print new process's page table
   if(p->pid == 1){
     printf("== pid 1 (init) page table ==\n");
     vmprint(p->pagetable);
@@ -593,16 +593,16 @@ init: starting sh
 `kernel/vm.c`의 `freewalk()`도 같은 재귀 구조를 가진다.
 
 ```c
-// 페이지 테이블 페이지를 재귀적으로 해제
-// 리프 매핑은 모두 미리 제거되어 있어야 함
+// Recursively free page-table pages.
+// All leaf mappings must already have been removed.
 void
 freewalk(pagetable_t pagetable)
 {
-  // 페이지 테이블에는 2^9 = 512개의 PTE
+  // there are 2^9 = 512 PTEs in a page table.
   for(int i = 0; i < 512; i++){
     pte_t pte = pagetable[i];
     if((pte & PTE_V) && (pte & (PTE_R|PTE_W|PTE_X)) == 0){
-      // 이 PTE는 하위 페이지 테이블을 가리킴
+      // this PTE points to a lower-level page table.
       uint64 child = PTE2PA(pte);
       freewalk((pagetable_t)child);
       pagetable[i] = 0;
@@ -663,9 +663,9 @@ sys_sbrk(void)
       return -1;
     }
   } else {
-    // 이 프로세스의 메모리를 지연 할당: 크기만 늘리고
-    // 메모리는 할당하지 않음, 프로세스가 그 메모리를 쓰면
-    // vmfault()가 할당
+    // Lazily allocate memory for this process: increase its memory
+    // size but don't allocate memory. If the processes uses the
+    // memory, vmfault() will allocate it.
     if(addr + n < addr)
       return -1;
     if(addr + n > TRAPFRAME)
@@ -711,14 +711,14 @@ uvmalloc(pagetable_t pagetable, uint64 oldsz, uint64 newsz, int xperm)
 
   oldsz = PGROUNDUP(oldsz);
   for(a = oldsz; a < newsz; a += PGSIZE){
-    mem = kalloc();                 // 1. 물리 페이지 할당
+    mem = kalloc();                 // 1. Allocate a physical page
     if(mem == 0){
       uvmdealloc(pagetable, a, oldsz);
       return 0;
     }
-    memset(mem, 0, PGSIZE);         // 2. 0으로 초기화
+    memset(mem, 0, PGSIZE);         // 2. Initialize to zero
     if(mappages(pagetable, a, PGSIZE, (uint64)mem, PTE_R|PTE_U|xperm) != 0){
-      kfree(mem);                   // 3. 페이지 테이블에 매핑
+      kfree(mem);                   // 3. Map in the page table
       uvmdealloc(pagetable, a, oldsz);
       return 0;
     }
@@ -742,7 +742,7 @@ uvmalloc(pagetable_t pagetable, uint64 oldsz, uint64 newsz, int xperm)
 `sbrk()` 앞뒤의 페이지 테이블을 비교하려고, `sys_sbrk()`에 이름이 `sbrkdemo`인 프로세스일 때만 `vmprint()`를 호출하는 관찰용 코드를 넣는다.
 
 ```c
-// kernel/sysproc.c의 sys_sbrk(): 관찰용 출력 추가
+// sys_sbrk() in kernel/sysproc.c: observation output added
   argint(0, &n);
   argint(1, &t);
   addr = myproc()->sz;
@@ -752,7 +752,7 @@ uvmalloc(pagetable_t pagetable, uint64 oldsz, uint64 newsz, int xperm)
     vmprint(myproc()->pagetable);
   }
 
-  // ... 기존 코드 ...
+  // ... existing code ...
 
   if(demo){
     printf("-- after: sz=0x%lx --\n", myproc()->sz);
@@ -771,12 +771,12 @@ uvmalloc(pagetable_t pagetable, uint64 oldsz, uint64 newsz, int xperm)
 int
 main(void)
 {
-  char *a = sbrk(4096);          // 즉시 할당: growproc() -> uvmalloc()
+  char *a = sbrk(4096);          // eager: growproc() -> uvmalloc()
   printf("sbrk(4096) returned %p\n", a);
-  char *b = sbrklazy(4096);      // 지연 할당: p->sz만 증가
+  char *b = sbrklazy(4096);      // lazy: only p->sz grows
   printf("sbrklazy(4096) returned %p\n", b);
-  b[0] = 'x';                    // 첫 접근 -> 페이지 폴트 -> vmfault()
-  sbrk(0);                       // 페이지 테이블을 한 번 더 출력
+  b[0] = 'x';                    // first touch -> page fault -> vmfault()
+  sbrk(0);                       // print the page table once more
   exit(0);
 }
 ```
@@ -819,10 +819,10 @@ sbrklazy(4096) returned 0x0000000000005000
 지연 할당된 페이지는 프로세스가 그 주소에 처음 접근할 때 할당된다. 접근하면 PTE가 없어 페이지 폴트(`scause` 13 또는 15)가 일어나고, `usertrap()`이 `vmfault()`를 호출한다. 커널이 `copyin()`이나 `copyout()`으로 그 주소에 접근할 때도 `walkaddr()`가 0을 반환하면 `vmfault()`를 직접 호출한다.
 
 ```c
-// sys_sbrk()에서 지연 할당된 페이지를
-// 프로세스가 참조하면 할당해 매핑
-// va가 잘못되었거나 이미 매핑되었거나 물리 메모리가
-// 부족하면 0, 성공하면 물리 주소를 반환
+// allocate and map user memory if process is referencing a page
+// that was lazily allocated in sys_sbrk().
+// returns 0 if va is invalid or already mapped, or if
+// out of physical memory, and physical address if successful.
 uint64
 vmfault(pagetable_t pagetable, uint64 va, int read)
 {
@@ -855,23 +855,23 @@ vmfault(pagetable_t pagetable, uint64 va, int read)
 
 ```text
   0x4000000000 +------------------------+ MAXVA
-               | TRAMPOLINE   (R, X)    |  커널과 같은 물리 페이지
+               | TRAMPOLINE   (R, X)    |  same physical page as the kernel
   0x3FFFFFF000 +------------------------+
-               | TRAPFRAME    (R, W)    |  프로세스별 트랩 프레임
+               | TRAPFRAME    (R, W)    |  per-process trap frame
   0x3FFFFFE000 +------------------------+
                |                        |
-               |       (빈 공간)        |
+               |        (unused)        |
                |                        |
          p->sz +------------------------+
-               | 힙           (R, W, U) |  sbrk()로 위쪽으로 늘어남
+               | Heap         (R, W, U) |  grows upward with sbrk()
         0x4000 +------------------------+
-               | 사용자 스택  (R, W, U) |  sp는 0x4000에서 아래로 자람
+               | User stack   (R, W, U) |  sp grows down from 0x4000
         0x3000 +------------------------+
-               | 가드 페이지  (R, W)    |  PTE_U 없음, 스택이 넘치면 fault
+               | Guard page   (R, W)    |  no PTE_U, faults on stack overflow
         0x2000 +------------------------+
-               | 데이터       (R, W, U) |  전역 변수, 초기화된 데이터와 BSS
+               | Data         (R, W, U) |  globals, initialized data, and BSS
         0x1000 +------------------------+
-               | 코드         (R, X, U) |  프로그램 코드
+               | Text         (R, X, U) |  program code
         0x0000 +------------------------+
 ```
 

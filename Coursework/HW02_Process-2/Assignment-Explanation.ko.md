@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Assignment-Explanation.md) | [한국어](Assignment-Explanation.ko.md)
 
-> **최종 수정일:** 2026-11-16
+> **최종 수정일:** 2026-11-27
 >
 > xv6: a simple, Unix-like teaching operating system, Cox, Kaashoek, and Morris, Ch 2, 4
 
@@ -48,17 +48,17 @@
 
 ```text
 Coursework/HW02_Process-2/
-├── Assignment-Explanation.ko.md    # 과제 해설 (한국어, 이 문서)
-├── Assignment-Explanation.md       # 과제 해설 (영어)
-├── Code-Walkthrough.ko.md          # 코드 총정리 (한국어)
-├── Code-Walkthrough.md             # 코드 총정리 (영어)
+├── Assignment-Explanation.ko.md    # Assignment explanation (Korean)
+├── Assignment-Explanation.md       # Assignment explanation (English, this document)
+├── Code-Walkthrough.ko.md          # Code walkthrough (Korean)
+├── Code-Walkthrough.md             # Code walkthrough (English)
 ├── Original/
-│   ├── Assignment.ko.md            # 과제 안내문 (한국어)
-│   ├── Assignment.md               # 과제 안내문 (영어)
-│   ├── trace.patch                 # 배포된 패치 (TODO 주석)
-│   └── trace_test.c                # 배포된 테스트 프로그램
+│   ├── Assignment.ko.md            # Assignment handout (Korean)
+│   ├── Assignment.md               # Assignment handout (English)
+│   ├── trace.patch                 # Distributed patch (TODO comments)
+│   └── trace_test.c                # Distributed test program
 └── Solution/
-    └── trace.patch                 # 제출한 커널 패치
+    └── trace.patch                 # Submitted kernel patch
 ```
 
 *그림 1. HW2 과제의 디렉토리 구성*
@@ -372,7 +372,7 @@ git submodule update --init Coursework/xv6-riscv
 cd Coursework/xv6-riscv
 git apply ../HW02_Process-2/Solution/trace.patch
 make clean && make qemu
-# xv6 셸에서
+# In the xv6 shell
 $ trace_test
 ```
 

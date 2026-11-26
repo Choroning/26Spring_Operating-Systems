@@ -62,13 +62,13 @@
 
 ```plaintext
 26Spring_Operating-Systems
-├── Lecture-Notes               주차별 강의 노트와 실습 노트
-├── Coursework                  과제, 시험 대비 자료, 텀 프로젝트, xv6 실습 환경
-├── images                      모든 문서의 그림
-├── Course-Information.ko.md    수업 운영 정보
+├── Lecture-Notes               Lecture notes and lab notes by week
+├── Coursework                  Assignments, exam preparation, term project, xv6 lab environment
+├── images                      Figures for all documents
+├── Course-Information.ko.md    Course operations
 ├── Course-Information.md
-├── LICENSE                     문서 라이선스 (CC BY-NC-SA 4.0)
-├── LICENSE-CODE                코드 라이선스 (PolyForm Noncommercial 1.0.0)
+├── LICENSE                     Documentation license (CC BY-NC-SA 4.0)
+├── LICENSE-CODE                Code license (PolyForm Noncommercial 1.0.0)
 ├── README.ko.md
 └── README.md
 ```

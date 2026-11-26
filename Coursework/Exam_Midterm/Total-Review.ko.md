@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Total-Review.md) | [한국어](Total-Review.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 
 ---
 
@@ -70,11 +70,11 @@
 
 ```text
 ┌───────────────────────────┐
-│  응용 프로그램 (Word, Browser...) │
+│  Application programs (Word, Browser...) │
 ├───────────────────────────┤
-│  운영체제 (OS)                │  ← 이 과목이 다루는 것
+│  Operating system (OS)        │  ← the subject of this course
 ├───────────────────────────┤
-│  하드웨어 (CPU, 메모리, 디스크...)│
+│  Hardware (CPU, memory, disk...)│
 └───────────────────────────┘
 ```
 
@@ -240,7 +240,7 @@ flowchart TD
 **시스템 콜 테이블(Syscall Table)**: 커널(Kernel) 내부 배열. 번호를 인덱스로 해당 핸들러 함수 포인터를 찾음.
 
 ```c
-// xv6 kernel/syscall.c 의 간략 모델
+// Simplified model of xv6 kernel/syscall.c
 static uint64 (*syscalls[])(void) = {
     [SYS_fork]    sys_fork,
     [SYS_exit]    sys_exit,
@@ -252,11 +252,11 @@ static uint64 (*syscalls[])(void) = {
 };
 
 void syscall(void) {
-    int num = myproc()->trapframe->a7;  // 시스템 콜 번호
+    int num = myproc()->trapframe->a7;  // system call number
     if (num > 0 && num < NELEM(syscalls) && syscalls[num]) {
-        myproc()->trapframe->a0 = syscalls[num]();  // 결과를 a0 에
+        myproc()->trapframe->a0 = syscalls[num]();  // result goes in a0
     } else {
-        myproc()->trapframe->a0 = -1;  // 알 수 없는 syscall
+        myproc()->trapframe->a0 = -1;  // unknown syscall
     }
 }
 ```
@@ -471,7 +471,7 @@ flowchart TD
 ```bash
 git clone https://github.com/mit-pdos/xv6-riscv
 cd xv6-riscv
-make qemu    # QEMU 에뮬레이터에서 xv6 부팅
+make qemu    # boot xv6 on the QEMU emulator
 ```
 
 **필요 도구**:
@@ -521,23 +521,23 @@ make qemu    # QEMU 에뮬레이터에서 xv6 부팅
 프로세스(Process)는 메모리에 다음과 같은 구조로 배치된다.
 
 ```text
-[↑ 높은 주소]
-┌──────────────────────┐
-│   Stack              │ ← 아래로 성장 (함수 호출 시)
-│   [지역 변수, 인자, 반환]│
-├──────────────────────┤
-│      ↕ (빈 공간)      │
-├──────────────────────┤
-│   Heap               │ ← 위로 성장 (malloc, new 시)
-│   [동적 할당]         │
-├──────────────────────┤
-│   BSS                │ ← 초기화 안 된 전역 변수 (0으로 자동 초기화)
-├──────────────────────┤
-│   Data               │ ← 초기화된 전역 변수
-├──────────────────────┤
-│   Text               │ ← 실행 코드 (읽기 전용)
-└──────────────────────┘
-[↓ 낮은 주소]
+[↑ High address]
+┌───────────────────────────┐
+│   Stack                   │ ← grows down (on function calls)
+│   [locals, args, return]  │
+├───────────────────────────┤
+│      ↕ (free space)       │
+├───────────────────────────┤
+│   Heap                    │ ← grows up (on malloc, new)
+│   [dynamic allocation]    │
+├───────────────────────────┤
+│   BSS                     │ ← uninitialized globals (auto-initialized to 0)
+├───────────────────────────┤
+│   Data                    │ ← initialized globals
+├───────────────────────────┤
+│   Text                    │ ← executable code (read-only)
+└───────────────────────────┘
+[↓ Low address]
 ```
 
 *그림 5. 프로세스의 메모리 레이아웃*
@@ -584,14 +584,14 @@ make qemu    # QEMU 에뮬레이터에서 xv6 부팅
 #include <stdio.h>
 #include <stdlib.h>
 
-int x;           // 초기화 안 됨 → BSS
-int y = 15;      // 초기화됨 → Data
+int x;           // uninitialized → BSS
+int y = 15;      // initialized → Data
 
 int main(int argc, char *argv[]) {
-    int *values; // 지역 변수 → Stack
-    int i;       // 지역 변수 → Stack
+    int *values; // local variable → Stack
+    int i;       // local variable → Stack
 
-    values = (int *)malloc(sizeof(int) * 5);  // 동적 할당 → Heap
+    values = (int *)malloc(sizeof(int) * 5);  // dynamic allocation → Heap
     for (i = 0; i < 5; i++)
         values[i] = i;
     return 0;
@@ -712,13 +712,13 @@ Linux는 PCB를 `task_struct` 구조체로 구현한다. 위치: `<include/linux
 
 ```c
 struct task_struct {
-    long state;                    // 프로세스 상태
-    struct sched_entity se;        // 스케줄링 정보
-    struct task_struct *parent;    // 부모 프로세스 포인터
-    struct list_head children;     // 자식 프로세스 리스트 (이중 연결)
-    struct files_struct *files;    // 열린 파일 (fd 테이블)
-    struct mm_struct *mm;          // 주소 공간 (메모리 정보)
-    // ... 수백 개 더 ...
+    long state;                    // process state
+    struct sched_entity se;        // scheduling information
+    struct task_struct *parent;    // pointer to the parent process
+    struct list_head children;     // list of child processes (doubly linked)
+    struct files_struct *files;    // open files (fd table)
+    struct mm_struct *mm;          // address space (memory information)
+    // ... hundreds more ...
 };
 ```
 
@@ -794,14 +794,14 @@ Linux에서는 **systemd**(PID=1)가 모든 사용자 프로세스의 **루트 �
 > **용어 정의:** **`fork()`** 는 호출하는 프로세스(Process)의 주소 공간을 완전히 복제하여 자식 프로세스(Child Process)를 생성하는 시스템 콜(System Call)이다.
 
 ```text
-┌──────────────────┐       ┌──────────────────┐       ┌──────────────────┐
-│  부모 (PID 1000) │  fork()│  부모 (PID 1000) │       │  자식 (PID 1001) │
-│  Text            │  ───→  │  Text            │  +    │  Text            │
-│  Data: x=5       │        │  Data: x=5       │       │  Data: x=5       │
-│  Heap            │        │  Heap            │       │  Heap            │
-│  Stack           │        │  Stack           │       │  Stack           │
-└──────────────────┘       └──────────────────┘       └──────────────────┘
-                                                          ↑ 완전한 복사
+┌────────────────────┐        ┌────────────────────┐        ┌────────────────────┐
+│  Parent (PID 1000) │ fork() │  Parent (PID 1000) │        │  Child (PID 1001)  │
+│  Text              │  ───→  │  Text              │  +     │  Text              │
+│  Data: x=5         │        │  Data: x=5         │        │  Data: x=5         │
+│  Heap              │        │  Heap              │        │  Heap              │
+│  Stack             │        │  Stack             │        │  Stack             │
+└────────────────────┘        └────────────────────┘        └────────────────────┘
+                                                                ↑ complete copy
 ```
 
 *그림 9. fork() 호출 전후의 부모와 자식 주소 공간*
@@ -857,7 +857,7 @@ Before exec():              After exec():
 ├────────────┤              ├────────────┤
 │ Text (old) │              │ Text (new) │
 └────────────┘              └────────────┘
-PID = 1234                   PID = 1234 (불변!)
+PID = 1234                   PID = 1234 (unchanged!)
 ```
 
 *그림 10. exec() 호출 전후의 메모리 이미지*
@@ -882,10 +882,10 @@ C 라이브러리는 여러 변형을 제공한다. 이름 규칙:
 🧪 **가장 많이 쓰는 형태**:
 ```c
 execlp("ls", "ls", "-l", NULL);
-// 첫 "ls": 검색할 프로그램 이름
-// 두 번째 "ls": argv[0], UNIX 관례로 프로그램 이름
+// first "ls": name of the program to search for
+// second "ls": argv[0], the program name by UNIX convention
 // "-l": argv[1]
-// NULL: argv 배열 끝 표시
+// NULL: marks the end of the argv array
 ```
 
 ### 2.8 fork + exec + wait 패턴: UNIX의 걸작 🎯
@@ -902,20 +902,20 @@ int main() {
     pid_t pid = fork();
 
     if (pid < 0) {
-        // 오류
+        // error
         fprintf(stderr, "fork failed\n");
         return 1;
     } else if (pid == 0) {
-        // 자식 프로세스
+        // child process
         printf("Child: pid=%d, parent=%d\n", getpid(), getppid());
         execlp("/bin/ls", "ls", "-l", NULL);
-        // exec 성공 시 여기 도달 불가
+        // never reached if exec succeeds
         perror("exec failed");
         return 1;
     } else {
-        // 부모 프로세스
+        // parent process
         printf("Parent: my pid=%d, child pid=%d\n", getpid(), pid);
-        wait(NULL);  // 자식 종료 대기
+        wait(NULL);  // wait for the child to terminate
         printf("Child finished\n");
     }
     return 0;
@@ -936,7 +936,7 @@ int main() {
 #### 2.8.3 Windows CreateProcess()와 대비
 
 ```c
-// Windows 스타일 (하나의 함수로 모든 옵션 지정)
+// Windows style (one function specifies every option)
 CreateProcess(
     NULL, "ls -l", NULL, NULL, FALSE,
     0, NULL, NULL, &startupInfo, &processInfo
@@ -999,7 +999,7 @@ if (WIFEXITED(status)) {
 관찰:
 ```bash
 ps aux | grep defunct
-# 또는 상태 "Z"
+# or state "Z"
 ```
 
 #### 2.9.2 고아 프로세스 (Orphan)
@@ -1144,8 +1144,8 @@ ps aux | grep defunct
 
 typedef struct { /* ... */ } item;
 item buffer[BUFFER_SIZE];
-int in = 0;     // 다음 쓰기 위치
-int out = 0;    // 다음 읽기 위치
+int in = 0;     // next write position
+int out = 0;    // next read position
 ```
 
 **원형 배열** 메커니즘:
@@ -1159,9 +1159,9 @@ int out = 0;    // 다음 읽기 위치
 **생산자(Producer) 코드**:
 ```c
 while (true) {
-    // next_produced 생산
+    // produce next_produced
     while (((in + 1) % BUFFER_SIZE) == out)
-        ; // 바쁜 대기: 버퍼 가득
+        ; // busy wait: buffer full
 
     buffer[in] = next_produced;
     in = (in + 1) % BUFFER_SIZE;
@@ -1172,11 +1172,11 @@ while (true) {
 ```c
 while (true) {
     while (in == out)
-        ; // 바쁜 대기: 버퍼 비어 있음
+        ; // busy wait: buffer empty
 
     next_consumed = buffer[out];
     out = (out + 1) % BUFFER_SIZE;
-    // next_consumed 소비
+    // consume next_consumed
 }
 ```
 
@@ -1228,13 +1228,13 @@ while (true) {
 #### 3.5.1 3단계 API
 
 ```c
-// 1단계: 공유 메모리 객체 생성
+// Step 1: create the shared memory object
 int fd = shm_open(name, O_CREAT | O_RDWR, 0666);
 
-// 2단계: 크기 설정
+// Step 2: set its size
 ftruncate(fd, 4096);
 
-// 3단계: 주소 공간에 매핑
+// Step 3: map it into the address space
 char *ptr = (char *)mmap(0, 4096, PROT_READ | PROT_WRITE,
                           MAP_SHARED, fd, 0);
 ```
@@ -1288,7 +1288,7 @@ int main() {
     int fd = shm_open(name, O_RDONLY, 0666);
     char *ptr = mmap(0, SIZE, PROT_READ, MAP_SHARED, fd, 0);
 
-    printf("%s", ptr);  // "HelloWorld!" 출력
+    printf("%s", ptr);  // prints "HelloWorld!"
 
     shm_unlink(name);
     return 0;
@@ -1297,7 +1297,7 @@ int main() {
 
 컴파일:
 ```bash
-gcc producer.c -o producer -lrt  # -lrt: POSIX 실시간 라이브러리
+gcc producer.c -o producer -lrt  # -lrt: POSIX real-time library
 ```
 
 #### 3.5.4 실무 활용
@@ -1320,8 +1320,8 @@ gcc producer.c -o producer -lrt  # -lrt: POSIX 실시간 라이브러리
 ```c
 int fd[2];
 pipe(fd);
-// fd[0] = 읽기 끝 (READ_END)
-// fd[1] = 쓰기 끝 (WRITE_END)
+// fd[0] = read end (READ_END)
+// fd[1] = write end (WRITE_END)
 ```
 
 **특성**:
@@ -1354,12 +1354,12 @@ int main() {
     pid_t pid = fork();
 
     if (pid > 0) {
-        // 부모: 쓰기
+        // parent: write
         close(fd[READ_END]);
         write(fd[WRITE_END], write_msg, strlen(write_msg) + 1);
         close(fd[WRITE_END]);
     } else if (pid == 0) {
-        // 자식: 읽기
+        // child: read
         close(fd[WRITE_END]);
         read(fd[READ_END], read_msg, BUFFER_SIZE);
         printf("read %s\n", read_msg);
@@ -1396,27 +1396,27 @@ int main() {
     int fd[2];
     pipe(fd);
 
-    // 첫 자식: ls
+    // first child: ls
     if (fork() == 0) {
-        close(fd[0]);  // 읽기 끝 닫기
-        dup2(fd[1], STDOUT_FILENO);  // stdout → 파이프
+        close(fd[0]);  // close the read end
+        dup2(fd[1], STDOUT_FILENO);  // stdout → pipe
         close(fd[1]);
         execlp("ls", "ls", NULL);
         perror("ls");
         return 1;
     }
 
-    // 둘째 자식: wc
+    // second child: wc
     if (fork() == 0) {
-        close(fd[1]);  // 쓰기 끝 닫기
-        dup2(fd[0], STDIN_FILENO);   // stdin → 파이프
+        close(fd[1]);  // close the write end
+        dup2(fd[0], STDIN_FILENO);   // stdin → pipe
         close(fd[0]);
         execlp("wc", "wc", "-l", NULL);
         perror("wc");
         return 1;
     }
 
-    // 부모: 두 fd 모두 닫아야 함! (중요!)
+    // parent: must close both fds! (important!)
     close(fd[0]);
     close(fd[1]);
 
@@ -1441,15 +1441,15 @@ int main() {
 *표 24. 일반 파이프와 명명 파이프의 비교*
 
 ```c
-// 생성
+// create
 mkfifo("/tmp/my_fifo", 0666);
 
-// 쓰는 프로세스
+// writing process
 int fd = open("/tmp/my_fifo", O_WRONLY);
 write(fd, "Hello", 6);
 close(fd);
 
-// 읽는 프로세스 (별도 프로그램)
+// reading process (a separate program)
 int fd = open("/tmp/my_fifo", O_RDONLY);
 read(fd, buf, 6);
 close(fd);
@@ -1466,10 +1466,10 @@ close(fd);
 
 ```c
 int fd = open("output.txt", O_WRONLY | O_CREAT | O_TRUNC, 0644);
-dup2(fd, STDOUT_FILENO);  // stdout 을 output.txt 로 리디렉션
+dup2(fd, STDOUT_FILENO);  // redirect stdout to output.txt
 close(fd);
 
-printf("Redirected!\n");  // output.txt 에 기록됨
+printf("Redirected!\n");  // written to output.txt
 ```
 
 **dup2(oldfd, newfd)**: newfd가 oldfd와 같은 파일을 가리키게 설정.
@@ -1621,21 +1621,21 @@ service WeatherService {
 struct proc {
   struct spinlock lock;
   enum procstate state;        // UNUSED → USED → RUNNABLE → RUNNING → ZOMBIE
-  void *chan;                  // 슬립 채널 (SLEEPING 상태)
-  int killed;                  // 대기 중인 kill 신호
-  int xstate;                  // 부모에게 전달할 종료 상태
-  int pid;                     // 프로세스 ID
+  void *chan;                  // sleep channel (SLEEPING state)
+  int killed;                  // pending kill signal
+  int xstate;                  // exit status passed to the parent
+  int pid;                     // process ID
 
-  struct proc *parent;         // 부모 포인터
+  struct proc *parent;         // parent pointer
 
-  uint64 kstack;               // 커널 스택 가상 주소
-  uint64 sz;                   // 프로세스 메모리 크기
-  pagetable_t pagetable;       // 유저 페이지 테이블
-  struct trapframe *trapframe; // 저장된 유저 레지스터
-  struct context context;      // 저장된 커널 레지스터
-  struct file *ofile[NOFILE];  // 열린 파일
-  struct inode *cwd;           // 현재 작업 디렉토리
-  char name[16];               // 프로세스 이름
+  uint64 kstack;               // kernel stack virtual address
+  uint64 sz;                   // process memory size
+  pagetable_t pagetable;       // user page table
+  struct trapframe *trapframe; // saved user registers
+  struct context context;      // saved kernel registers
+  struct file *ofile[NOFILE];  // open files
+  struct inode *cwd;           // current working directory
+  char name[16];               // process name
 };
 ```
 
@@ -1698,18 +1698,18 @@ struct proc {
 #### 4.1.3 단일 스레드(Thread) vs 다중 스레드
 
 ```text
-단일 스레드:
+Single-threaded:
 ┌─────────────┐
 │ Code + Data │
 ├─────────────┤
-│ PC Reg Stack│ ← 1개
+│ PC Reg Stack│ ← one
 └─────────────┘
 
-다중 스레드:
+Multithreaded:
 ┌─────────────────────────────────┐
-│        Code + Data              │ ← 공유
+│        Code + Data              │ ← shared
 ├─────────────────────────────────┤
-│ PC₀ Reg₀ Stk₀ │ PC₁ Reg₁ Stk₁ │ ...
+│ PC₀ Reg₀ Stk₀  │ PC₁ Reg₁ Stk₁  │ ...
 └─────────────────────────────────┘
     T0            T1
 ```
@@ -1783,14 +1783,14 @@ UI 스레드(Thread)가 블로킹 중에도 사용자 입력에 반응.
 #### 4.4.3 시각화
 
 ```text
-단일 코어 (시분할):
+Single core (time sharing):
 Core: [T1][T2][T3][T4][T1][T2]...
-      ↑ 인터리빙으로 동시성 달성, 병렬성 없음
+      ↑ concurrency through interleaving, no parallelism
 
-멀티 코어 (병렬):
+Multicore (parallel):
 Core1: [T1    ][T3    ][T1    ]...
 Core2: [T2    ][T4    ][T2    ]...
-       ↑ T1과 T2가 실제로 동시 실행
+       ↑ T1 and T2 actually run at the same time
 ```
 
 *그림 13. 단일 코어의 동시성과 멀티 코어의 병렬성*
@@ -1857,10 +1857,10 @@ N → ∞ 에서 **속도 향상 → 1/S**.
 
 ```text
 Array: [1, 2, ..., 1000]
-Thread 0: 1~250 합산      (같은 연산)
-Thread 1: 251~500 합산    (같은 연산)
-Thread 2: 501~750 합산    (같은 연산)
-Thread 3: 751~1000 합산   (같은 연산)
+Thread 0: sum of 1-250       (same operation)
+Thread 1: sum of 251-500     (same operation)
+Thread 2: sum of 501-750     (same operation)
+Thread 3: sum of 751-1000    (same operation)
 ```
 
 *그림 14. 데이터 병렬성에서 배열을 나누어 합산하는 방식*
@@ -1874,10 +1874,10 @@ Thread 3: 751~1000 합산   (같은 연산)
 
 ```text
 Array: [1, 2, ..., 1000]
-Thread 0: 평균 계산
-Thread 1: 표준편차 계산
-Thread 2: 최대값 찾기
-Thread 3: 최소값 찾기
+Thread 0: compute the mean
+Thread 1: compute the standard deviation
+Thread 2: find the maximum
+Thread 3: find the minimum
 ```
 
 *그림 15. 작업 병렬성에서 스레드마다 다른 연산을 맡기는 방식*
@@ -1980,7 +1980,7 @@ int pthread_attr_init(pthread_attr_t *attr);
 #include <stdio.h>
 #include <stdlib.h>
 
-int sum;  // 전역: 모든 스레드 공유
+int sum;  // global: shared by all threads
 
 void *runner(void *param) {
     int upper = atoi((char *)param);
@@ -2011,7 +2011,7 @@ sum = 15
 #### 4.10.4 흔한 버그: 인자 전달 ⚠️
 
 ```c
-// ❌ 위험: 모든 스레드가 같은 &i 주소 공유
+// [X] Dangerous: every thread shares the same address &i
 for (int i = 0; i < 4; i++) {
     pthread_create(&t[i], NULL, f, &i);
 }
@@ -2020,7 +2020,7 @@ for (int i = 0; i < 4; i++) {
 **문제**: `pthread_create`가 비동기이므로 스레드(Thread)가 `*(int*)arg`를 읽을 때쯤 `i`가 이미 변경될 수 있음 → 경쟁 조건.
 
 ```c
-// ✅ 올바름: 각 스레드에 별도 저장소
+// [O] Correct: separate storage for each thread
 int ids[4];
 for (int i = 0; i < 4; i++) {
     ids[i] = i;
@@ -2048,7 +2048,7 @@ Thread A              global_sum     Thread B
    add  → 110                          add  → 105
    write → 110          110            write → 105
                         ↑
-                     최종 105 (A의 +10 손실!)
+                     final 105 (A's +10 is lost!)
 ```
 
 *그림 16. 두 스레드의 동시 갱신으로 global_sum의 갱신이 손실되는 과정*
@@ -2063,7 +2063,7 @@ void *work(void *arg) {
     int id = *(int *)arg;
     partial_sum[id] = 0;
     for (int i = start; i < end; i++)
-        partial_sum[id] += array[i];  // 충돌 없음!
+        partial_sum[id] += array[i];  // no conflict!
     return NULL;
 }
 ```
@@ -2082,19 +2082,19 @@ pthread_mutex_unlock(&mutex);
 #### 4.12.1 두 가지 생성 방법
 
 ```java
-// 방법 1: Thread 상속 (비권장)
+// Method 1: extend Thread (not recommended)
 class Task extends Thread {
     public void run() { /* ... */ }
 }
 new Task().start();
 
-// 방법 2: Runnable 구현 (권장)
+// Method 2: implement Runnable (recommended)
 class Task implements Runnable {
     public void run() { /* ... */ }
 }
 new Thread(new Task()).start();
 
-// 람다 (Java 8+)
+// Lambda (Java 8+)
 new Thread(() -> { /* ... */ }).start();
 ```
 
@@ -2103,8 +2103,8 @@ new Thread(() -> { /* ... */ }).start();
 #### 4.12.2 start() vs run() ⚠️
 
 ```java
-task.run();   // ❌ 같은 스레드에서 실행 (새 스레드 생성 안 됨!)
-task.start(); // ✅ 새 스레드 생성 후 run() 실행
+task.run();   // [X] runs in the same thread (no new thread is created!)
+task.start(); // [O] creates a new thread and then runs run()
 ```
 
 #### 4.12.3 join()
@@ -2113,7 +2113,7 @@ task.start(); // ✅ 새 스레드 생성 후 run() 실행
 Thread worker = new Thread(new Task());
 worker.start();
 try {
-    worker.join();  // 완료 대기
+    worker.join();  // wait for completion
 } catch (InterruptedException ie) { }
 ```
 
@@ -2183,9 +2183,9 @@ class Summation implements Callable<Integer> {
     }
 }
 
-// 사용
+// usage
 Future<Integer> result = pool.submit(new Summation(10));
-int answer = result.get();  // 결과 준비까지 블록
+int answer = result.get();  // blocks until the result is ready
 pool.shutdown();
 ```
 
@@ -2375,15 +2375,15 @@ int sum = parallel_reduce(
 #### 5.8.2 고아 락 (Orphaned Lock) 위험 ⚠️
 
 ```c
-// 부모 프로세스
-Thread 2: pthread_mutex_lock(&mutex);  // 뮤텍스 획득
-          // ...작업 중...
+// parent process
+Thread 2: pthread_mutex_lock(&mutex);  // acquires the mutex
+          // ...working...
 
-Thread 3: fork();  // Thread 3만 자식에 복제됨
+Thread 3: fork();  // only Thread 3 is duplicated into the child
 
-// 자식 프로세스
-자식: pthread_mutex_lock(&mutex);
-      → DEADLOCK! (잠긴 뮤텍스, 해제할 스레드 없음)
+// child process
+Child: pthread_mutex_lock(&mutex);
+      → DEADLOCK! (the mutex is locked, and no thread will release it)
 ```
 
 #### 5.8.3 해결: fork + exec
@@ -2391,7 +2391,7 @@ Thread 3: fork();  // Thread 3만 자식에 복제됨
 ```c
 pid_t pid = fork();
 if (pid == 0) {
-    execlp("echo", "echo", "Hello", NULL);  // 즉시 exec
+    execlp("echo", "echo", "Hello", NULL);  // exec immediately
     perror("exec"); exit(1);
 }
 ```
@@ -2419,10 +2419,10 @@ void *signal_handler_thread(void *arg) {
     sigset_t *set = (sigset_t *)arg;
     int sig;
     while (1) {
-        sigwait(set, &sig);  // 블로킹
+        sigwait(set, &sig);  // blocking
         switch (sig) {
             case SIGTERM: exit(0);
-            case SIGINT: /* 처리 */ break;
+            case SIGINT: /* handle */ break;
         }
     }
 }
@@ -2433,7 +2433,7 @@ int main() {
     sigaddset(&set, SIGTERM);
     sigaddset(&set, SIGINT);
 
-    pthread_sigmask(SIG_BLOCK, &set, NULL);  // 모든 스레드 차단
+    pthread_sigmask(SIG_BLOCK, &set, NULL);  // block in all threads
     pthread_t handler;
     pthread_create(&handler, NULL, signal_handler_thread, &set);
     // ...
@@ -2475,7 +2475,7 @@ void *worker(void *arg) {
         pthread_testcancel();
     }
 
-    pthread_cleanup_pop(1);  // 1 = 정리 실행
+    pthread_cleanup_pop(1);  // 1 = run the cleanup
     return NULL;
 }
 ```
@@ -2522,7 +2522,7 @@ worker.interrupt();
 // C (GCC)
 __thread int threadID;
 
-// C11 표준
+// C11 standard
 _Thread_local int var;
 
 // Pthreads API
@@ -2542,16 +2542,16 @@ int id = threadID.get();
 #### 5.11.4 실습 예제
 
 ```c
-int shared_var = 0;        // 경쟁 조건!
-__thread int tls_var = 0;  // 안전
+int shared_var = 0;        // race condition!
+__thread int tls_var = 0;  // safe
 
 void *worker(void *arg) {
     for (int i = 0; i < 100000; i++) {
-        shared_var++;   // 경쟁: 결과 부정확
-        tls_var++;      // 안전: 각 스레드 독립
+        shared_var++;   // race: inaccurate result
+        tls_var++;      // safe: independent per thread
     }
-    // tls_var 는 항상 100000 (정확)
-    // shared_var 는 불확정
+    // tls_var is always 100000 (correct)
+    // shared_var is indeterminate
 }
 ```
 
@@ -2575,10 +2575,10 @@ flowchart TD
 다대다(Many-to-Many) 모델에서 커널(Kernel)과 라이브러리 간 **양방향 통신**.
 
 ```text
-시나리오: Thread A 가 read() 에서 블록
-1. 커널 "Thread A 블로킹" → 업콜 발생
-2. 라이브러리 업콜 핸들러: 다른 스레드를 LWP 에 할당
-3. I/O 완료 → 커널이 다시 업콜: "A 준비됨"
+Scenario: Thread A blocks in read()
+1. Kernel: "Thread A blocking" → an upcall occurs
+2. Library upcall handler: assigns another thread to the LWP
+3. I/O completes → the kernel upcalls again: "A is ready"
 ```
 
 🎯 **복잡성**: 구현 난이도가 매우 높아 현대 OS는 대부분 **일대일(One-to-One)** 로 회귀.
@@ -2626,9 +2626,9 @@ Docker, LXC가 이 모델 사용:
 ```c
 clone(container_init, stack,
     CLONE_VM
-    | CLONE_NEWNS     // 파일시스템 격리
-    | CLONE_NEWPID    // 프로세스 트리 격리
-    | CLONE_NEWNET,   // 네트워크 격리
+    | CLONE_NEWNS     // file system isolation
+    | CLONE_NEWPID    // process tree isolation
+    | CLONE_NEWNET,   // network isolation
     NULL);
 ```
 
@@ -2715,7 +2715,7 @@ flowchart LR
 
 **반환 시간의 구성**:
 ```text
-반환 시간 = 대기 시간 + CPU 버스트 시간 + I/O 시간
+Turnaround time = waiting time + CPU burst time + I/O time
 ```
 
 🎯 **왜 대기 시간이 핵심 지표인가**: CPU 버스트(CPU Burst)와 I/O 시간은 프로세스 자체 속성이어서 스케줄러가 바꿀 수 없음. 스케줄링이 영향 주는 것은 **오직 대기 시간**이다.
@@ -2840,14 +2840,14 @@ $$ \tau_{n+1} = \alpha \cdot t_n + (1-\alpha) \cdot \tau_n $$
 
 **SRTF 간트**:
 ```text
-t=0: P1 도착, 실행 시작 (8 남음)
-t=1: P2 도착 (4 < 7 남은 P1). 선점! P2 실행
-t=2: P3 도착 (9). P2 남은 3 < 9. 계속 P2
-t=3: P4 도착 (5). P2 남은 2 < 5. 계속 P2
-t=5: P2 완료. 후보: P1(7 남음), P3(9), P4(5). P4 선택
-t=10: P4 완료. 후보: P1(7), P3(9). P1
-t=17: P1 완료. P3 실행
-t=26: P3 완료
+t=0: P1 arrives, starts running (8 left)
+t=1: P2 arrives (4 < P1's remaining 7). Preempt! Run P2
+t=2: P3 arrives (9). P2's remaining 3 < 9. Continue P2
+t=3: P4 arrives (5). P2's remaining 2 < 5. Continue P2
+t=5: P2 done. Candidates: P1 (7 left), P3(9), P4(5). Choose P4
+t=10: P4 done. Candidates: P1(7), P3(9). P1
+t=17: P1 done. Run P3
+t=26: P3 done
 ```
 
 ```text
@@ -2953,9 +2953,9 @@ t=26: P3 완료
 
 ```c
 struct context {
-    uint64 ra;     // 반환 주소 (PC)
-    uint64 sp;     // 스택 포인터
-    uint64 s0;     // 피호출자 저장 레지스터
+    uint64 ra;     // return address (PC)
+    uint64 sp;     // stack pointer
+    uint64 s0;     // callee-saved registers
     uint64 s1;
     // ...
     uint64 s11;
@@ -2968,19 +2968,19 @@ struct context {
 
 ```assembly
 swtch:
-    # old.context (*a0)에 현재 레지스터 저장
+    # save the current registers into old.context (*a0)
     sd ra, 0(a0)
     sd sp, 8(a0)
     sd s0, 16(a0)
-    # ... s1~s11 ...
+    # ... s1-s11 ...
 
-    # new.context (*a1) 에서 레지스터 복원
+    # restore registers from new.context (*a1)
     ld ra, 0(a1)
     ld sp, 8(a1)
     ld s0, 16(a1)
-    # ... s1~s11 ...
+    # ... s1-s11 ...
 
-    ret  # ra 가 새 프로세스의 PC 로 점프
+    ret  # jumps to the new process's PC held in ra
 ```
 
 🎯 **핵심**: `ret`이 실행되면 **다른 프로세스(Process)의 PC로 점프** 한다. swtch()를 호출한 코드가 **다른 프로세스의 맥락에서** 돌아온다.
@@ -3002,10 +3002,10 @@ swtch:
 프로세스(Process)를 유형별로 **별도 큐**에 배치. 큐마다 **독립 스케줄링** 정책.
 
 ```text
-| Foreground Queue | → RR (짧은 퀀텀)
+| Foreground Queue | → RR (short quantum)
 | Background Queue | → FCFS
 
-큐 간: 고정 우선순위 (Foreground 우선)
+Between queues: fixed priority (Foreground first)
 ```
 
 *그림 26. 다단계 큐의 구성*
@@ -3066,7 +3066,7 @@ swtch:
 pthread_attr_t attr;
 pthread_attr_init(&attr);
 pthread_attr_setscope(&attr, PTHREAD_SCOPE_SYSTEM);  // SCS
-// 또는 PTHREAD_SCOPE_PROCESS
+// or PTHREAD_SCOPE_PROCESS
 ```
 
 Linux, macOS는 **SCS만 지원** (일대일(One-to-One) 모델이므로).
@@ -3533,12 +3533,12 @@ for (int i = 0; i < N; i++) sum += a[i];
 
 #### 답안 작성 6요소 템플릿
 ```text
-[정의 1~2문장: 한글(영어)]
-+ [왜 필요한가: 대안/반례]
-+ [메커니즘 2~4문장]
-+ [구체적 예시 1개 (코드/계산/실무)]
-+ [한계/트레이드오프 1문장]
-+ [다른 개념과 연결 1문장]
+[Definition in 1-2 sentences: Korean term (English term)]
++ [Why it is needed: alternatives/counterexamples]
++ [Mechanism in 2-4 sentences]
++ [One concrete example (code/calculation/practice)]
++ [Limitation/trade-off in 1 sentence]
++ [Link to another concept in 1 sentence]
 ```
 
 #### 자주 하는 실수 방지

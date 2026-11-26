@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-18
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 3 (3.1-3.3)
 
@@ -117,14 +117,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-int x;            // 초기화되지 않은 데이터 (BSS)
-int y = 15;       // 초기화된 데이터
+int x;            // Uninitialized data (BSS)
+int y = 15;       // Initialized data
 
-int main(int argc, char *argv[]) {   // argc, argv 영역
-    int *values;   // 지역 변수 → 스택
-    int i;         // 지역 변수 → 스택
+int main(int argc, char *argv[]) {   // argc, argv section
+    int *values;   // Local variable → stack
+    int i;         // Local variable → stack
 
-    values = (int *)malloc(sizeof(int)*5);  // 동적 할당 → 힙
+    values = (int *)malloc(sizeof(int)*5);  // Dynamic allocation → heap
     for (i = 0; i < 5; i++)
         values[i] = i;
     return 0;
@@ -231,19 +231,19 @@ PCB는 프로세스를 **시작하거나 재시작**하는 데 필요한 모든 
 Linux 커널에서 PCB는 **`task_struct`** C 구조체로 표현되며, 이 구조체는 `<include/linux/sched.h>`에 정의되어 있다.
 
 ```c
-long state;                    /* 프로세스 상태 */
-struct sched_entity se;        /* 스케줄링 정보 */
-struct task_struct *parent;    /* 부모 프로세스 */
-struct list_head children;     /* 자식 프로세스 목록 */
-struct files_struct *files;    /* 열린 파일 목록 */
-struct mm_struct *mm;          /* 주소 공간 (메모리 관리) */
+long state;                    /* process state */
+struct sched_entity se;        /* scheduling information */
+struct task_struct *parent;    /* parent process */
+struct list_head children;     /* list of child processes */
+struct files_struct *files;    /* list of open files */
+struct mm_struct *mm;          /* address space (memory management) */
 ```
 
 - 모든 활성 프로세스는 **이중 연결 리스트(doubly linked list)** 로 관리된다.
 - `current` 포인터는 현재 실행 중인 프로세스의 `task_struct`를 가리킨다.
 
 ```c
-current->state = new_state;  // 현재 프로세스의 상태 변경
+current->state = new_state;  // Change the current process's state
 ```
 
 `->` 연산자는 포인터를 통해 필드에 접근한다. `current->state`는 `current`가 가리키는 구조체의 `state` 필드를 뜻한다.
@@ -469,18 +469,18 @@ flowchart TD
 int main() {
     pid_t pid;
 
-    /* 자식 프로세스를 fork */
+    /* Fork a child process */
     pid = fork();
 
-    if (pid < 0) {          /* 오류 발생 */
+    if (pid < 0) {          /* Error occurred */
         fprintf(stderr, "Fork Failed");
         return 1;
     }
-    else if (pid == 0) {    /* 자식 프로세스 */
+    else if (pid == 0) {    /* Child process */
         execlp("/bin/ls", "ls", NULL);
     }
-    else {                  /* 부모 프로세스 */
-        /* 부모가 자식의 완료를 기다림 */
+    else {                  /* Parent process */
+        /* Parent waits for child to complete */
         wait(NULL);
         printf("Child Complete");
     }
@@ -513,15 +513,15 @@ flowchart TD
 
 ```c
 pid_t pid = fork();
-// 이 시점에서 2개의 프로세스가 존재!
+// At this point, 2 processes exist!
 
 printf("pid = %d\n", pid);
 ```
 
 출력 (실행 순서는 보장되지 않음):
 ```text
-pid = 3456    ← 부모: 자식의 실제 pid를 출력
-pid = 0       ← 자식: 0을 출력
+pid = 3456    ← Parent: prints the child's actual pid
+pid = 0       ← Child: prints 0
 ```
 
 왜 이렇게 설계되었는가?
@@ -556,11 +556,11 @@ pid = 0       ← 자식: 0을 출력
 **프로세스 종료 코드 예시:**
 
 ```c
-exit(1);  // 자식이 부모에게 상태를 반환
+exit(1);  // child returns status to parent
 ```
 
 ```c
-pid = wait(&status);  // 부모가 자식의 종료 상태를 수집
+pid = wait(&status);  // parent collects child's exit status
 ```
 
 프로세스를 강제 종료하려면 Linux에서는 `kill` 명령어 또는 `kill()` 시스템 콜을 사용한다. Windows에서는 `TerminateProcess()` API를 사용한다.
@@ -665,11 +665,11 @@ int main() {
         perror("fork failed");
         return 1;
     } else if (pid == 0) {
-        /* 자식 프로세스 */
+        /* Child process */
         printf("Child: my pid = %d, parent pid = %d\n",
                getpid(), getppid());
     } else {
-        /* 부모 프로세스 */
+        /* Parent process */
         printf("Parent: my pid = %d, child pid = %d\n",
                getpid(), pid);
         wait(NULL);
@@ -696,10 +696,10 @@ int main() {
         if (pid == 0) {
             printf("Child %d: pid = %d, parent pid = %d\n",
                    i, getpid(), getppid());
-            return 0;  // 자식은 여기서 종료 (중요!)
+            return 0;  // Child exits here (important!)
         }
     }
-    // 부모: 모든 자식이 종료될 때까지 대기
+    // Parent: wait for all children to finish
     for (i = 0; i < 3; i++) {
         wait(NULL);
     }
@@ -723,15 +723,15 @@ int main() {
     pid_t pid = fork();
 
     if (pid == 0) {
-        /* 자식: ls -l 명령어 실행 */
+        /* Child: run the ls -l command */
         printf("Child: about to exec ls -l\n");
         execlp("ls", "ls", "-l", NULL);
 
-        /* exec()이 성공하면 아래 코드는 절대 실행되지 않음 */
+        /* If exec() succeeds, the code below is never executed */
         perror("exec failed");
         return 1;
     } else if (pid > 0) {
-        /* 부모: 자식 완료를 기다림 */
+        /* Parent: wait for child to finish */
         wait(NULL);
         printf("Parent: child has finished\n");
     }
@@ -771,7 +771,7 @@ int main() {
     if (pid == 0) {
         printf("Child: working...\n");
         sleep(2);
-        exit(42);  // 상태 42로 종료
+        exit(42);  // Exit with status 42
     } else {
         int status;
         pid_t child_pid = wait(&status);
@@ -806,7 +806,7 @@ int main() {
         printf("myshell> ");
         if (fgets(command, sizeof(command), stdin) == NULL)
             break;
-        command[strlen(command) - 1] = '\0';  // 개행 문자 제거
+        command[strlen(command) - 1] = '\0';  // Remove newline
 
         if (strcmp(command, "exit") == 0)
             break;
@@ -817,7 +817,7 @@ int main() {
             perror("Command not found");
             return 1;
         } else {
-            wait(NULL);  // 자식 종료를 기다림 → 이것이 셸의 기본 동작!
+            wait(NULL);  // Wait for child to finish → this is the shell's basic behavior!
         }
     }
     return 0;

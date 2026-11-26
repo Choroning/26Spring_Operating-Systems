@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 8
 
@@ -107,9 +107,9 @@
 대표적인 두 스레드 예시는 다음과 같다.
 
 ```text
-T1은 자원 A를 점유 중, B를 기다림
-T2는 자원 B를 점유 중, A를 기다림
-→ 두 스레드 모두 영원히 진행 불가
+T1 holds resource A, waits for resource B
+T2 holds resource B, waits for resource A
+→ Neither thread can make progress, ever
 ```
 
 데드락은 캔자스주의 (가상) 철도법에 비유할 수 있다. 이 법은 "두 기차가 교차로에서 마주치면 둘 다 완전히 정지해야 하고, 상대가 지나가기 전에는 어느 쪽도 출발해서는 안 된다"라고 규정하며, 논리적으로 불가능한 이 상황이 데드락의 본질과 같다.
@@ -134,7 +134,7 @@ void *do_work_one(void *param) {
 
 /* thread_two */
 void *do_work_two(void *param) {
-    pthread_mutex_lock(&second_mutex);   // 반대 순서!
+    pthread_mutex_lock(&second_mutex);   // Opposite order!
     pthread_mutex_lock(&first_mutex);
     /* Do some work */
     pthread_mutex_unlock(&first_mutex);
@@ -146,12 +146,12 @@ void *do_work_two(void *param) {
 데드락을 유발하는 스케줄링의 예는 다음과 같다.
 
 ```text
-Time 1: thread_one이 first_mutex 획득
-Time 2: thread_two가 second_mutex 획득
-Time 3: thread_one이 second_mutex 요청 → 블록!  (T2가 점유)
-Time 4: thread_two가 first_mutex 요청  → 블록!  (T1이 점유)
+Time 1: thread_one acquires first_mutex
+Time 2: thread_two acquires second_mutex
+Time 3: thread_one requests second_mutex → blocked!  (held by T2)
+Time 4: thread_two requests first_mutex  → blocked!  (held by T1)
 
-결과: 두 스레드 모두 영원히 대기 → 데드락!
+Result: both threads wait forever → Deadlock!
 ```
 
 *그림 1. 두 스레드가 데드락에 빠지는 스케줄링 순서*
@@ -165,7 +165,7 @@ Time 4: thread_two가 first_mutex 요청  → 블록!  (T1이 점유)
 데드락과 달리 라이브락에 빠진 스레드는 블록되어 있지 않다. 스레드는 실행 중이지만 재시도 루프에 빠져 있다.
 
 ```c
-/* thread_one: trylock 사용 */
+/* thread_one: using trylock */
 void *do_work_one(void *param) {
     int done = 0;
     while (!done) {
@@ -176,7 +176,7 @@ void *do_work_one(void *param) {
             pthread_mutex_unlock(&first_mutex);
             done = 1;
         } else
-            pthread_mutex_unlock(&first_mutex);  // 반납하고 재시도
+            pthread_mutex_unlock(&first_mutex);  // release and retry
     }
     pthread_exit(0);
 }
@@ -330,12 +330,12 @@ Linux와 Windows는 범용 커널에서 데드락을 대부분 **무시**한다.
 - **방법 2:** 스레드는 자원을 **하나도 점유하지 않은 상태**에서만 새 자원을 요청할 수 있으며, 새로 요청하기 전에 점유한 자원을 모두 반납한다.
 
 ```text
-방법 2 예시: 디스크를 읽고 프린트하는 작업
+Method 2 example: a read-then-print job
 
-  단계 1:  request(disk)    → read(file)  → release(disk)
-  단계 2:  request(printer) → print()     → release(printer)
+  Phase 1:  request(disk)    → read(file)  → release(disk)
+  Phase 2:  request(printer) → print()     → release(printer)
 
-  (disk와 printer를 동시에 점유하지 않음)
+  (disk and printer are never held simultaneously)
 ```
 
 **단점:**
@@ -363,11 +363,11 @@ Linux와 Windows는 범용 커널에서 데드락을 대부분 **무시**한다.
 F(first_mutex)  = 1
 F(second_mutex) = 5
 
-// 올바름 (증가 순)
+// Correct (ascending)
 lock(first_mutex);    // F = 1
 lock(second_mutex);   // F = 5     ✓
 
-// 금지 (감소 순)
+// Forbidden (descending)
 lock(second_mutex);   // F = 5
 lock(first_mutex);    // F = 1     ✗
 ```
@@ -393,8 +393,8 @@ void transaction(Account from, Account to, double amount) {
     mutex lock1 = get_lock(from);
     mutex lock2 = get_lock(to);
 
-    acquire(lock1);     // 'from' 락
-    acquire(lock2);     // 'to' 락
+    acquire(lock1);     // lock for 'from'
+    acquire(lock2);     // lock for 'to'
 
     withdraw(from, amount);
     deposit(to, amount);
@@ -407,12 +407,12 @@ void transaction(Account from, Account to, double amount) {
 그러면 다음과 같은 상황이 생길 수 있다.
 
 ```text
-스레드 A: transaction(checking, savings, 25.0)
+Thread A: transaction(checking, savings, 25.0)
           → lock(checking) → lock(savings)
-스레드 B: transaction(savings, checking, 50.0)
+Thread B: transaction(savings, checking, 50.0)
           → lock(savings) → lock(checking)
 
-→ 데드락 가능!
+→ Deadlock possible!
 ```
 
 **표준 해법:** 락 자체의 안정적인 속성에서 순서를 도출한다. 예를 들어 **락의 주소를 비교**해서 항상 더 낮은 주소의 락을 먼저 획득한다. 런타임에 모든 락 객체는 고유하고 불변인 메모리 주소(음이 아닌 정수)를 가지므로, 주소는 4.4절의 정적 F 매핑과 같은 수학적 성질을 가진 **전순서(total order)** 를 준다. 따라서 같은 정리가 그대로 적용되어 두 호출자가 반대 순서로 락을 요청하는 일이 생기지 않는다. Java처럼 객체가 주소를 노출하지 않는 언어에서는 `System.identityHashCode(Object)`가 비슷한 역할을 한다. 이 값은 객체의 생애 동안 바뀌지 않지만 서로 다른 객체가 같은 값을 가질 수도 있으므로, 값이 같을 때는 별도의 타이 브레이킹 락(tie-breaking lock)을 먼저 잡아 순서를 정한다.
@@ -462,8 +462,8 @@ lockdep의 기능은 다음과 같다.
 > **[이산수학]** 이 절 전반에서 쓰는 벡터 표기는 다음과 같다. X, Y가 같은 길이의 벡터일 때 **`X ≤ Y`는 성분별(component-wise) 비교**로, 모든 인덱스 j에 대해 `X[j] ≤ Y[j]`라는 뜻이다. `+`와 `−`도 성분별로 계산한다. 한편 벡터의 `≤`는 전순서가 아니라 **부분 순서(partial order)** 이므로 두 벡터가 **비교 불가능(incomparable)** 할 수 있다(예: `(1,3) ≰ (2,2)`이면서 `(2,2) ≰ (1,3)`). 은행원 알고리즘은 이 구분에 의존한다. `Request ≤ Available` 검사에 실패한 요청은 Available보다 크다는 뜻이 아니라 *어떤 성분에서* 충족할 수 없다는 뜻일 뿐이다.
 
 ```text
-안전 ⊂ 비-데드락       (안전 → 데드락 절대 불가)
-불안전 ⊃ 데드락        (불안전 → 데드락 가능, 보장은 아님)
+Safe ⊂ Not-deadlocked (Safe → deadlock impossible)
+Unsafe ⊃ Deadlocked    (Unsafe → deadlock possible, not guaranteed)
 ```
 
 ![그림 6. 안전 상태, 불안전 상태, 데드락 상태의 관계](../../images/Week10_Safe-Unsafe-States.png)
@@ -489,9 +489,9 @@ lockdep의 기능은 다음과 같다.
 후보 순서 ⟨T1, T0, T2⟩를 따라가면 다음과 같다.
 
 ```text
-T1 needs 4-2 = 2;  Available 3 ≥ 2;  T1 실행 → Available = 3+2 = 5
-T0 needs 10-5= 5;  Available 5 ≥ 5;  T0 실행 → Available = 5+5 = 10
-T2 needs 9-2 = 7;  Available 10 ≥ 7; T2 실행 → Available = 10+2 = 12
+T1 needs 4-2 = 2;  Available 3 ≥ 2;  T1 runs → Available = 3+2 = 5
+T0 needs 10-5= 5;  Available 5 ≥ 5;  T0 runs → Available = 5+5 = 10
+T2 needs 9-2 = 7;  Available 10 ≥ 7; T2 runs → Available = 10+2 = 12
 ```
 
 세 스레드가 모두 끝나므로 **안전 상태**이다.
@@ -499,10 +499,10 @@ T2 needs 9-2 = 7;  Available 10 ≥ 7; T2 실행 → Available = 10+2 = 12
 **이제 T2에 인스턴스 1개를 더 할당한다**(T2는 3개를 보유하고 Available은 2로 줄어든다).
 
 ```text
-T1만 실행 가능: needs 2, Available 2 ≥ 2 → 종료 → Available = 4
+Only T1 can run: needs 2, Available 2 ≥ 2 → finishes → Available = 4
 
-T0 needs 5, Available 4 < 5  → 실행 불가
-T2 needs 6, Available 4 < 6  → 실행 불가
+T0 needs 5, Available 4 < 5  → cannot proceed
+T2 needs 6, Available 4 < 6  → cannot proceed
 ```
 
 안전 순서가 없으므로 **불안전 상태**이다. *T2에 추가 인스턴스를 준 것이 실수였다.* 회피가 막아야 하는 결정이 바로 이런 것이다.
@@ -548,17 +548,17 @@ RAG 기반 알고리즘은 **다중 인스턴스** 자원에는 쓸 수 없다. 
 각 스레드는 시스템에 들어올 때 자원 타입별 **최대 요구량**을 미리 선언한다. 요청이 들어올 때마다 OS는 승인한 뒤에도 시스템이 안전 상태로 남는지 확인한다.
 
 ```text
-n = 스레드 수
-m = 자원 타입 수
+n = number of threads
+m = number of resource types
 
 Available[m]
-  Available[j] = k → Rj에 사용 가능 인스턴스 k개
+  Available[j] = k → resource type Rj has k available instances
 
 Max[n][m]
-  Max[i][j] = k → Ti는 Rj를 최대 k개까지 요청할 수 있음
+  Max[i][j] = k → thread Ti may request up to k instances of Rj
 
 Allocation[n][m]
-  Allocation[i][j] = k → Ti가 현재 Rj를 k개 점유 중
+  Allocation[i][j] = k → Ti currently has k instances of Rj
 
 Need[n][m]
   Need[i][j] = Max[i][j] - Allocation[i][j]
@@ -572,18 +572,18 @@ Need[n][m]
 
 ```text
 1. Work  = Available
-   모든 i에 대해 Finish[i] = false
+   Finish[i] = false for all i
 
-2. 다음을 만족하는 i를 찾기:
+2. Find an index i such that
      Finish[i] == false  AND  Need_i ≤ Work
-   존재하지 않으면 단계 4로.
+   If no such i exists, go to step 4.
 
 3. Work = Work + Allocation_i
    Finish[i] = true
-   단계 2로 복귀.
+   Go to step 2.
 
-4. 모든 i에 대해 Finish[i] == true 이면 → Safe
-   그렇지 않으면 → Unsafe
+4. If Finish[i] == true for all i → Safe State
+   Otherwise → Unsafe State
 ```
 
 **시간 복잡도:** $O(m \cdot n^2)$이다. *유도:* 전체 실행에서 true로 바뀔 수 있는 Finish 플래그는 최대 **n개**이므로(스레드당 하나이며, 모두 true가 되면 종료한다) 외부의 i 찾기 루프는 최대 **n번** 돈다. 각 패스는 최대 **n개**의 후보 스레드를 스캔하고, `Need_i ≤ Work` 검사는 **m번**의 성분별 비교이다. 따라서 합계는 n × n × m 이하, 즉 $O(m \cdot n^2)$이다.
@@ -593,18 +593,18 @@ Need[n][m]
 스레드 Ti가 요청 벡터 `Request_i`를 내면 다음을 수행한다.
 
 ```text
-1. Request_i ≤ Need_i 가 실패하면 → 오류 (선언한 최대치 초과).
+1. If Request_i ≤ Need_i  fails → error (exceeds declared max).
 
-2. Request_i ≤ Available 가 실패하면 → Ti는 대기 (자원 부족).
+2. If Request_i ≤ Available fails → Ti must wait (insufficient resources).
 
-3. 가짜 할당(pretend allocation):
+3. Pretend allocation:
      Available    = Available - Request_i
      Allocation_i = Allocation_i + Request_i
      Need_i       = Need_i - Request_i
 
-4. 새 상태에서 Safety Algorithm 실행:
-     Safe   → 할당 확정
-     Unsafe → 단계 3 롤백; Ti 대기
+4. Run Safety Algorithm on the new state:
+     Safe   → confirm allocation
+     Unsafe → roll back step 3; Ti must wait
 ```
 
 > **참고:** 가짜 할당, 검사, 필요 시 롤백으로 이어지는 절차가 엉성하지 않고 엄밀한 이유는 다음과 같다. Safety가 보는 시스템 상태는 세 벡터 `Available`, `Allocation_i`, `Need_i`에 모두 담겨 있고, 단계 3은 *오직* 이 벡터들만 수정한다. 검사가 실패하면 역연산(뺀 곳에 `+ Request_i`, 더한 곳에 `− Request_i`)으로 가짜 할당 직전 상태를 그대로 복원하므로 외부 부작용이 없다. OS가 이 과정을 다른 요청과 겹치지 않게 원자적으로 수행하면 경쟁 조건도 없다. 실제 구현은 제자리 수정이지만, 개념적으로는 스냅샷 위에서 새 상태를 만든 뒤 커밋하거나 폐기하는 **순수 함수형 변환(purely functional transformation)** 과 같다. 트랜잭션 자료구조(persistent tree, copy-on-write 구조)와 소프트웨어 트랜잭션 메모리(STM)에서도 같은 패턴이 등장한다.
@@ -635,21 +635,21 @@ T4 (Need 4,3,1 ≤ 7,4,3)? Yes → Work = (7,4,3) + (0,0,2) = (7,4,5)
 T2 (Need 6,0,0 ≤ 7,4,5)? Yes → Work = (7,4,5) + (3,0,2) = (10,4,7)
 T0 (Need 7,4,3 ≤ 10,4,7)? Yes → Work = (10,4,7) + (0,1,0) = (10,5,7)
 
-안전 순서: ⟨T1, T3, T4, T2, T0⟩  → Safe.
+Safe sequence: ⟨T1, T3, T4, T2, T0⟩  → Safe.
 ```
 
 **T1이 (1, 0, 2)를 요청한다.**
 
 ```text
-검사 1: (1,0,2) ≤ Need[1]=(1,2,2)? Yes
-검사 2: (1,0,2) ≤ Available=(3,3,2)? Yes
+Check 1: (1,0,2) ≤ Need[1]=(1,2,2)? Yes
+Check 2: (1,0,2) ≤ Available=(3,3,2)? Yes
 
-가짜 할당:
+Pretend allocation:
   Available    = (3,3,2) - (1,0,2) = (2,3,0)
   Allocation[1]= (2,0,0) + (1,0,2) = (3,0,2)
   Need[1]      = (1,2,2) - (1,0,2) = (0,2,0)
 
-Safety 재실행: ⟨T1, T3, T4, T0, T2⟩ 순서 → Safe → 승인.
+Re-run Safety: a sequence ⟨T1, T3, T4, T0, T2⟩ works → Safe → allocate.
 ```
 
 **새 상태에서 거절되는 요청은 다음과 같다.**
@@ -675,7 +675,7 @@ Safety 재실행: ⟨T1, T3, T4, T0, T2⟩ 순서 → Safe → 승인.
 - Ti가 Tj가 현재 점유한 자원을 기다리고 있으면 직접 간선 `Ti → Tj`를 추가한다.
 
 ```text
-Ti → Rq → Tj  를  Ti → Tj  로 치환
+Ti → Rq → Tj  is replaced by  Ti → Tj
 ```
 
 ![그림 9. 자원 할당 그래프와 대응하는 wait-for graph](../../images/Week10_Wait-For-Graph.png)
@@ -708,15 +708,15 @@ Wait-for Graph의 **사이클**은 데드락을 뜻한다. 사이클 탐지는 2
    Finish[i] = false  if Allocation_i ≠ 0
    Finish[i] = true   if Allocation_i == 0
 
-2. Finish[i] == false 이면서 Request_i ≤ Work 인 i 찾기
-   없으면 단계 4로.
+2. Find i such that Finish[i] == false AND Request_i ≤ Work
+   If none, go to step 4.
 
 3. Work = Work + Allocation_i
    Finish[i] = true
-   단계 2로.
+   Goto 2.
 
-4. Finish[i] == false 인 Ti가 있으면 Ti는 데드락 상태.
-   모두 true이면 데드락 없음.
+4. If Finish[i] == false for some Ti, then Ti is deadlocked.
+   If all true, no deadlock exists.
 ```
 
 **낙관적 가정:** 요청이 충족될 수 있으면 그 스레드는 곧 종료하고 자원을 모두 반납한다고 가정한다.
@@ -753,18 +753,18 @@ T4: Request (0,0,2) ≤ (7,2,4) → Work = (7,2,4) + (0,0,2) = (7,2,6)
 **예 B: 데드락인 경우.** 예 A의 상태에서 T2가 C를 1개 더 요청하여 Request[T2]=(0,0,1)이 된다.
 
 ```text
-초기 Work = Available = (0,0,0); Finish = [F,F,F,F,F]
+Initial Work = Available = (0,0,0); Finish = [F,F,F,F,F]
 
-단계 1: T0의 Request (0,0,0) ≤ Work (0,0,0) → T0 종료
+Step 1: T0 has Request (0,0,0) ≤ Work (0,0,0) → T0 finishes
         Work = (0,0,0) + Allocation_T0 = (0,0,0) + (0,1,0) = (0,1,0)
-단계 2: T1/T2/T3/T4 중 가능한 것?
-   T1 (2,0,2) ≤ (0,1,0)? 아니오
-   T2 (0,0,1) ≤ (0,1,0)? 아니오  (C: 1 > 0)
-   T3 (1,0,0) ≤ (0,1,0)? 아니오
-   T4 (0,0,2) ≤ (0,1,0)? 아니오
-   → 진행 불가
+Step 2: any of T1/T2/T3/T4?
+   T1 (2,0,2) ≤ (0,1,0)? No
+   T2 (0,0,1) ≤ (0,1,0)? No  (C: 1 > 0)
+   T3 (1,0,0) ≤ (0,1,0)? No
+   T4 (0,0,2) ≤ (0,1,0)? No
+   → stuck
 
-Finish = [T, F, F, F, F]  →  T1, T2, T3, T4 데드락.
+Finish = [T, F, F, F, F]  →  T1, T2, T3, T4 are deadlocked.
 ```
 
 ### 6.4 호출 빈도
@@ -854,8 +854,8 @@ DBMS는 트랜잭션마다 많은 락을 잡으며 데드락을 **정기적으�
 ```c
 #include <stdio.h>
 #include <stdbool.h>
-#define N 5   // 스레드 수
-#define M 3   // 자원 타입 수
+#define N 5   // number of threads
+#define M 3   // number of resource types
 
 int available[M];
 int max_res[N][M];
@@ -912,24 +912,24 @@ bool safety_algorithm(int safe_seq[]) {
 bool request_resources(int tid, int request[]) {
     // 1. request ≤ need[tid]?
     for (int j = 0; j < M; j++)
-        if (request[j] > need[tid][j]) return false;  // 오류
+        if (request[j] > need[tid][j]) return false;  // error
 
     // 2. request ≤ available?
     for (int j = 0; j < M; j++)
-        if (request[j] > available[j])  return false; // 대기
+        if (request[j] > available[j])  return false; // must wait
 
-    // 3. 가짜 할당
+    // 3. Pretend allocation
     for (int j = 0; j < M; j++) {
         available[j]      -= request[j];
         allocation[tid][j] += request[j];
         need[tid][j]      -= request[j];
     }
 
-    // 4. 안전성 검사
+    // 4. Safety check
     int safe_seq[N];
-    if (safety_algorithm(safe_seq)) return true;  // 승인
+    if (safety_algorithm(safe_seq)) return true;  // approved
 
-    // Unsafe → 롤백
+    // Unsafe → roll back
     for (int j = 0; j < M; j++) {
         available[j]      += request[j];
         allocation[tid][j] -= request[j];

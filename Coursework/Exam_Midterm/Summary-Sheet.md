@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Summary-Sheet.md) | [한국어](Summary-Sheet.ko.md)
 
-> **Last Updated:** 2026-11-18
+> **Last Updated:** 2026-11-27
 
 ---
 
@@ -447,11 +447,11 @@ global_sum += x;  // LOAD-ADD-STORE is not atomic → lost update
 
 ### Argument-Passing Pitfall
 ```c
-// ❌ Dangerous: all threads share the same &i
+// [X] Dangerous: all threads share the same &i
 for (int i = 0; i < N; i++)
     pthread_create(&t[i], NULL, f, &i);
 
-// ✅ Correct
+// [O] Correct
 int ids[N];
 for (int i = 0; i < N; i++) {
     ids[i] = i;

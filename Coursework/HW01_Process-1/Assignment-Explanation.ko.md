@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Assignment-Explanation.md) | [한국어](Assignment-Explanation.ko.md)
 
-> **최종 수정일:** 2026-11-18
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 3 (3.1-3.3); xv6: a simple, Unix-like teaching operating system, Cox, Kaashoek, and Morris, Ch 1
 
@@ -90,24 +90,24 @@
 
 ```text
 Coursework/HW01_Process-1/
-├── Assignment-Explanation.ko.md    # 과제 해설 (한국어, 이 문서)
-├── Assignment-Explanation.md       # 과제 해설 (영어)
-├── Code-Walkthrough.ko.md          # 코드 총정리 (한국어)
-├── Code-Walkthrough.md             # 코드 총정리 (영어)
+├── Assignment-Explanation.ko.md    # Assignment explanation (Korean)
+├── Assignment-Explanation.md       # Assignment explanation (English, this document)
+├── Code-Walkthrough.ko.md          # Code walkthrough (Korean)
+├── Code-Walkthrough.md             # Code walkthrough (English)
 ├── Original/
-│   ├── Assignment.ko.md            # 과제 안내문 (한국어)
-│   ├── Assignment.md               # 과제 안내문 (영어)
+│   ├── Assignment.ko.md            # Assignment handout (Korean)
+│   ├── Assignment.md               # Assignment handout (English)
 │   ├── skeleton/
-│   │   ├── minishell.c             # 배포된 시작 코드 (과제 2)
-│   │   └── pingpong.c              # 배포된 시작 코드 (과제 1)
+│   │   ├── minishell.c             # Distributed starter code (Assignment 2)
+│   │   └── pingpong.c              # Distributed starter code (Assignment 1)
 │   └── tests/
-│       ├── test_minishell.sh       # 배포된 자동 테스트 스크립트 (과제 2)
-│       └── test_pingpong.sh        # 배포된 자동 테스트 스크립트 (과제 1)
+│       ├── test_minishell.sh       # Distributed automated test script (Assignment 2)
+│       └── test_pingpong.sh        # Distributed automated test script (Assignment 1)
 └── Solution/
-    ├── minishell.c                 # 과제 2의 풀이
-    ├── pingpong.c                  # 과제 1의 풀이
-    ├── test_minishell.sh           # 메시지를 영어로 옮긴 테스트 스크립트 (과제 2)
-    └── test_pingpong.sh            # 메시지를 영어로 옮긴 테스트 스크립트 (과제 1)
+    ├── minishell.c                 # Solution of Assignment 2
+    ├── pingpong.c                  # Solution of Assignment 1
+    ├── test_minishell.sh           # Test script with English messages (Assignment 2)
+    └── test_pingpong.sh            # Test script with English messages (Assignment 1)
 ```
 
 *그림 1. HW1 과제의 디렉토리 구성*
@@ -180,9 +180,9 @@ Round-trip time: 156.000 us
 
 ```c
 struct command {
-    char *argv[MAX_ARGS];   /* 인자 목록 (NULL로 종료) */
-    char *infile;           /* 입력 리디렉션 파일명, 없으면 NULL */
-    char *outfile;          /* 출력 리디렉션 파일명, 없으면 NULL */
+    char *argv[MAX_ARGS];   /* Argument list (NULL-terminated) */
+    char *infile;           /* Input redirection filename, NULL if none */
+    char *outfile;          /* Output redirection filename, NULL if none */
 };
 ```
 
@@ -216,15 +216,15 @@ struct command {
 **양방향 통신**을 하려면 파이프 2개가 필요하다.
 
 ```text
-parent_to_child[2]:   부모가 [1]에 쓰기 → 자식이 [0]에서 읽기
-child_to_parent[2]:   자식이 [1]에 쓰기 → 부모가 [0]에서 읽기
+parent_to_child[2]:   Parent writes to [1] → Child reads from [0]
+child_to_parent[2]:   Child writes to [1] → Parent reads from [0]
 ```
 
 *그림 3. 두 파이프의 데이터 방향*
 
 ```c
-int parent_to_child[2];   /* 부모 → 자식 방향 */
-int child_to_parent[2];   /* 자식 → 부모 방향 */
+int parent_to_child[2];   /* Parent → Child direction */
+int child_to_parent[2];   /* Child → Parent direction */
 ```
 
 | 파이프 | 쓰기 끝 `[1]` | 읽기 끝 `[0]` |
@@ -241,7 +241,7 @@ int child_to_parent[2];   /* 자식 → 부모 방향 */
 TODO 1은 `fork()` 전에 파이프 두 개를 만들고, `pipe()`가 실패하면 `perror` 후 종료하라고 요구한다. `Solution/pingpong.c`의 53~60번 줄이 이 부분이다.
 
 ```c
-/* TODO 1: pipe 2개를 생성하세요. */
+/* TODO 1: Create 2 pipes. */
 if (pipe(parent_to_child) < 0) {
     perror("pipe");
     exit(1);
@@ -266,16 +266,16 @@ TODO 2와 TODO 6은 각 프로세스에서 사용하지 않는 파이프 fd를 �
 
 **자식 프로세스 (TODO 2):**
 ```c
-/* 자식은 parent_to_child에서 읽기만, child_to_parent에 쓰기만 한다 */
-close(parent_to_child[1]);   /* 부모→자식 파이프의 쓰기 끝 (자식은 안 씀) */
-close(child_to_parent[0]);   /* 자식→부모 파이프의 읽기 끝 (자식은 안 읽음) */
+/* The child only reads from parent_to_child and only writes to child_to_parent */
+close(parent_to_child[1]);   /* Write end of parent→child pipe (child does not write) */
+close(child_to_parent[0]);   /* Read end of child→parent pipe (child does not read) */
 ```
 
 **부모 프로세스 (TODO 6):**
 ```c
-/* 부모는 parent_to_child에 쓰기만, child_to_parent에서 읽기만 한다 */
-close(parent_to_child[0]);   /* 부모→자식 파이프의 읽기 끝 (부모는 안 읽음) */
-close(child_to_parent[1]);   /* 자식→부모 파이프의 쓰기 끝 (부모는 안 씀) */
+/* The parent only writes to parent_to_child and only reads from child_to_parent */
+close(parent_to_child[0]);   /* Read end of parent→child pipe (parent does not read) */
+close(child_to_parent[1]);   /* Write end of child→parent pipe (parent does not write) */
 ```
 
 > **참고:** **2주차 실습 3.** 실습에서는 사용하지 않는 쪽을 항상 닫는다는 규칙을 다룬다. 그 이유는 두 가지이다. (1) 쓰기 끝이 열려 있으면 읽는 쪽이 **EOF를 수신할 수 없어** 프로그램이 영원히 블록된다. (2) 파일 디스크립터는 유한한 자원이므로 불필요한 fd는 즉시 해제해야 한다.
@@ -285,15 +285,15 @@ close(child_to_parent[1]);   /* 자식→부모 파이프의 쓰기 끝 (부모�
 TODO 3\~5는 자식이 부모가 보낸 1바이트를 읽어 `<pid>: received ping`을 출력하고, 1바이트를 부모에게 돌려보낸 뒤, 사용한 fd를 닫고 `exit(0)`으로 끝나도록 요구한다. 자식의 코드는 75\~86번 줄이다.
 
 ```c
-/* TODO 3: 부모로부터 1바이트를 읽으세요. */
+/* TODO 3: Read 1 byte from the parent. */
 char buf;
-read(parent_to_child[0], &buf, 1);    /* 부모가 보낸 'p'를 읽음 */
+read(parent_to_child[0], &buf, 1);    /* Read 'p' sent by the parent */
 printf("%d: received ping\n", getpid());
 
-/* TODO 4: 부모에게 1바이트를 보내세요. */
-write(child_to_parent[1], &buf, 1);   /* 받은 바이트를 다시 부모에게 보냄 */
+/* TODO 4: Send 1 byte to the parent. */
+write(child_to_parent[1], &buf, 1);   /* Send the received byte back to the parent */
 
-/* TODO 5: 사용한 pipe fd를 닫고 exit(0)으로 종료하세요. */
+/* TODO 5: Close the used pipe fds and terminate with exit(0). */
 close(parent_to_child[0]);
 close(child_to_parent[1]);
 exit(0);
@@ -312,24 +312,24 @@ exit(0);
 TODO 7\~9는 부모가 자식에게 `'p'` 1바이트를 보내고(ping), 자식이 돌려보낸 1바이트를 읽어 `<pid>: received pong`을 출력한 뒤, 사용한 fd를 닫고 `wait()`로 자식을 기다리도록 요구한다. 왕복 시간 측정(`get_time_us()`의 두 호출과 출력)은 시작 코드에 이미 있다. 부모의 코드는 90\~111번 줄이다.
 
 ```c
-long start_time = get_time_us();      /* 시간 측정 시작 */
+long start_time = get_time_us();      /* Start time measurement */
 
-/* TODO 7: 자식에게 1바이트를 보내세요 (ping). */
+/* TODO 7: Send 1 byte to the child (ping). */
 char buf = 'p';
-write(parent_to_child[1], &buf, 1);   /* 'p' 전송 */
+write(parent_to_child[1], &buf, 1);   /* Send 'p' */
 
-/* TODO 8: 자식으로부터 1바이트를 읽으세요 (pong). */
-read(child_to_parent[0], &buf, 1);    /* 자식의 응답을 읽음 */
+/* TODO 8: Read 1 byte from the child (pong). */
+read(child_to_parent[0], &buf, 1);    /* Read the child's response */
 printf("%d: received pong\n", getpid());
 
-long end_time = get_time_us();        /* 시간 측정 종료 */
+long end_time = get_time_us();        /* End time measurement */
 double elapsed = (double)(end_time - start_time);
 printf("Round-trip time: %.3f us\n", elapsed);
 
-/* TODO 9: 사용한 pipe fd를 닫고 wait()으로 자식을 기다리세요. */
+/* TODO 9: Close the used pipe fds and wait for the child with wait(). */
 close(parent_to_child[1]);
 close(child_to_parent[0]);
-wait(NULL);   /* 자식 프로세스 회수: 좀비 방지 */
+wait(NULL);   /* Reap child process: prevent zombie */
 ```
 
 > **참고:** **2주차 이론: 문맥 교환.** 왕복 시간에는 **문맥 교환(Context Switch)** 오버헤드가 포함된다. CPU 코어가 하나라면 부모가 `write()`한 뒤 자식이 `read()`에서 깨어나려면 CPU가 부모에서 자식으로 전환되어야 하고, 자식이 `write()`한 뒤 부모가 `read()`에서 깨어나려면 또 한 번 전환이 필요하다. 즉 단일 코어에서 측정된 RTT는 대략 데이터 복사 시간 + 문맥 교환 시간 × 2이다. 멀티코어에서는 부모와 자식이 서로 다른 코어에서 실행될 수 있으므로, 문맥 교환 대신 다른 코어에서 잠든 프로세스를 깨우는 비용이 든다.
@@ -337,26 +337,26 @@ wait(NULL);   /* 자식 프로세스 회수: 좀비 방지 */
 ### 3.6 전체 데이터 흐름 정리
 
 ```text
-시간 →
+Time →
 
-부모 프로세스                               자식 프로세스
-━━━━━━━━━                                ━━━━━━━━━
+Parent Process                                 Child Process
+━━━━━━━━━━━━━━                                ━━━━━━━━━━━━━
 pipe(parent_to_child)
 pipe(child_to_parent)
-fork() ──────────────────────────────────→ [생성됨]
-close(parent_to_child[0])          close(parent_to_child[1])
-close(child_to_parent[1])          close(child_to_parent[0])
-                                              │
-start_time = get_time_us()                    │
-write(parent_to_child[1], 'p') ───→ read(parent_to_child[0])
+fork() ──────────────────────────────────────→ [Created]
+close(parent_to_child[0])              close(parent_to_child[1])
+close(child_to_parent[1])              close(child_to_parent[0])
+                                                    │
+start_time = get_time_us()                          │
+write(parent_to_child[1], 'p') ────→ read(parent_to_child[0])
         │                            printf("received ping")
         │                         write(child_to_parent[1], 'p')
-read(child_to_parent[0]) ←─────────
-printf("received pong")                   close(...)
-end_time = get_time_us()              exit(0) → [좀비 상태]
-printf("Round-trip time: ...")                │
-close(...)                                    │
-wait(NULL) ──────────────────────────────→ [회수됨]
+read(child_to_parent[0]) ←──────────
+printf("received pong")                       close(...)
+end_time = get_time_us()                 exit(0) → [Zombie state]
+printf("Round-trip time: ...")                  │
+close(...)                                      │
+wait(NULL) ──────────────────────────────→ [Reaped]
 ```
 
 *그림 4. pingpong의 전체 데이터 흐름*
@@ -387,7 +387,7 @@ wait(NULL) ───────────────────────
 ```c
 static int execute_command(struct command *cmd)
 {
-    /* TODO 1: fork()로 자식 프로세스를 생성하세요. */
+    /* TODO 1: Create a child process with fork(). */
     pid_t pid = fork();
     if (pid < 0) {
         perror("fork");
@@ -410,17 +410,17 @@ TODO 2의 a는 자식에서 `cmd->infile`이 `NULL`이 아니면 그 파일을 `
 
 ```c
 if (pid == 0) {
-    /* TODO 2 (자식 프로세스): */
+    /* TODO 2 (Child Process): */
 
-    /* a. 입력 리디렉션 */
+    /* a. Input redirection */
     if (cmd->infile != NULL) {
-        int fd = open(cmd->infile, O_RDONLY);   /* 파일을 읽기 전용으로 열기 */
+        int fd = open(cmd->infile, O_RDONLY);   /* Open file as read-only */
         if (fd < 0) {
             perror(cmd->infile);
-            exit(1);                            /* 파일 열기 실패 시 종료 */
+            exit(1);                            /* Exit on file open failure */
         }
-        dup2(fd, STDIN_FILENO);                 /* stdin(fd 0)을 파일로 교체 */
-        close(fd);                              /* 원래 fd는 닫기 */
+        dup2(fd, STDIN_FILENO);                 /* Replace stdin (fd 0) with the file */
+        close(fd);                              /* Close the original fd */
     }
     ...
 }
@@ -438,16 +438,16 @@ if (pid == 0) {
 TODO 2의 b는 `cmd->outfile`이 `NULL`이 아니면 그 파일을 `O_WRONLY|O_CREAT|O_TRUNC` 플래그와 권한 0644로 열고, 실패하면 `perror` 후 `exit(1)`로 끝나며, 성공하면 `dup2(fd, STDOUT_FILENO)`로 stdout을 바꾼 뒤 원래 fd를 닫으라고 요구한다. 159~167번 줄이 이 부분이다.
 
 ```c
-    /* b. 출력 리디렉션 */
+    /* b. Output redirection */
     if (cmd->outfile != NULL) {
         int fd = open(cmd->outfile,
-                      O_WRONLY | O_CREAT | O_TRUNC,   /* 쓰기용 | 없으면 생성 | 있으면 덮어쓰기 */
-                      0644);                          /* 권한: rw-r--r-- */
+                      O_WRONLY | O_CREAT | O_TRUNC,   /* Write-only | Create if absent | Overwrite if exists */
+                      0644);                          /* Permissions: rw-r--r-- */
         if (fd < 0) {
             perror(cmd->outfile);
             exit(1);
         }
-        dup2(fd, STDOUT_FILENO);    /* stdout(fd 1)을 파일로 교체 */
+        dup2(fd, STDOUT_FILENO);    /* Replace stdout (fd 1) with the file */
         close(fd);
     }
 ```
@@ -469,10 +469,10 @@ TODO 2의 b는 `cmd->outfile`이 `NULL`이 아니면 그 파일을 `O_WRONLY|O_C
 TODO 2의 c와 d는 `execvp(cmd->argv[0], cmd->argv)`로 명령어를 실행하고, `execvp()`가 반환하면 실패한 것이므로 `perror("minishell")`을 출력한 뒤 `exit(127)`로 끝나라고 요구한다. 170~174번 줄이 이 부분이다.
 
 ```c
-    /* c. 명령어 실행 */
+    /* c. Execute the command */
     execvp(cmd->argv[0], cmd->argv);
 
-    /* d. exec 실패: 이 줄에 도달하면 exec이 실패한 것 */
+    /* d. exec failure: reaching this line means exec failed */
     perror("minishell");
     exit(127);
 }
@@ -497,12 +497,12 @@ TODO 2의 c와 d는 `execvp(cmd->argv[0], cmd->argv)`로 명령어를 실행하�
 TODO 3은 부모가 `waitpid(pid, &status, 0)`로 자식의 종료를 기다리고, `WIFEXITED(status)`이면 `WEXITSTATUS(status)`를, 그렇지 않으면 -1을 반환하라고 요구한다. 178~182번 줄이 이 부분이다.
 
 ```c
-    /* TODO 3 (부모 프로세스): */
+    /* TODO 3 (Parent Process): */
     int status;
-    waitpid(pid, &status, 0);       /* 특정 자식(pid)의 종료를 대기 */
+    waitpid(pid, &status, 0);       /* Wait for specific child (pid) to terminate */
     if (WIFEXITED(status))
-        return WEXITSTATUS(status); /* 정상 종료 시 종료 코드 반환 */
-    return -1;                      /* 비정상 종료 */
+        return WEXITSTATUS(status); /* Return exit code on normal termination */
+    return -1;                      /* Abnormal termination */
 }
 ```
 
@@ -576,7 +576,7 @@ flowchart LR
 ```c
 static int execute_pipe(struct command *cmd1, struct command *cmd2)
 {
-    /* TODO 4: pipe()로 파이프를 생성하세요. */
+    /* TODO 4: Create a pipe with pipe(). */
     int fd[2];
     if (pipe(fd) < 0) {
         perror("pipe");
@@ -591,8 +591,8 @@ static int execute_pipe(struct command *cmd1, struct command *cmd2)
 - minishell 파이프는 단방향 통신(cmd1 → cmd2)이므로 파이프가 **1개**면 된다.
 
 ```text
-fd[0] = 읽기 끝 → cmd2의 stdin에 연결할 것
-fd[1] = 쓰기 끝 → cmd1의 stdout에 연결할 것
+fd[0] = read end  → will be connected to cmd2's stdin
+fd[1] = write end → will be connected to cmd1's stdout
 ```
 
 *그림 7. 파이프 양 끝과 두 명령어의 연결*
@@ -602,29 +602,29 @@ fd[1] = 쓰기 끝 → cmd1의 stdout에 연결할 것
 TODO 5는 `fork()`로 자식1을 만들고, 자식1에서 파이프의 읽기 끝 `fd[0]`을 닫고 `dup2(fd[1], STDOUT_FILENO)`로 stdout을 파이프의 쓰기 끝에 연결한 뒤 `fd[1]`을 닫으며, `cmd1->infile`이 있으면 입력 리디렉션을 설정한 다음 `cmd1`을 실행하라고 요구한다. exec가 실패하면 `perror` 후 `exit(127)`로 끝난다. 220~246번 줄이 이 부분이다.
 
 ```c
-/* TODO 5: fork()로 자식1을 생성하세요 (cmd1 실행). */
+/* TODO 5: Create child 1 with fork() (to execute cmd1). */
 pid_t pid1 = fork();
 if (pid1 < 0) {
     perror("fork");
     close(fd[0]);
-    close(fd[1]);    /* 오류 시 파이프 정리 */
+    close(fd[1]);    /* Clean up pipe on error */
     return -1;
 }
 
 if (pid1 == 0) {
-    /* 자식1: cmd1의 stdout을 파이프 쓰기 끝으로 연결 */
-    close(fd[0]);                      /* 읽기 끝은 사용 안 함 */
-    dup2(fd[1], STDOUT_FILENO);        /* stdout → 파이프 쓰기 끝 */
-    close(fd[1]);                      /* dup2 후 원래 fd는 닫기 */
+    /* Child 1: Connect cmd1's stdout to pipe write end */
+    close(fd[0]);                      /* Read end not used */
+    dup2(fd[1], STDOUT_FILENO);        /* stdout → pipe write end */
+    close(fd[1]);                      /* Close original fd after dup2 */
 
-    if (cmd1->infile != NULL) {        /* cmd1에 입력 리디렉션이 있으면 */
+    if (cmd1->infile != NULL) {        /* If cmd1 has input redirection */
         int infd = open(cmd1->infile, O_RDONLY);
         if (infd < 0) { perror(cmd1->infile); exit(1); }
         dup2(infd, STDIN_FILENO);
         close(infd);
     }
 
-    execvp(cmd1->argv[0], cmd1->argv); /* cmd1 실행 */
+    execvp(cmd1->argv[0], cmd1->argv); /* Execute cmd1 */
     perror("minishell");
     exit(127);
 }
@@ -637,7 +637,7 @@ if (pid1 == 0) {
 TODO 6은 `fork()`로 자식2를 만들고, 자식2에서 파이프의 쓰기 끝 `fd[1]`을 닫고 `dup2(fd[0], STDIN_FILENO)`로 stdin을 파이프의 읽기 끝에 연결한 뒤 `fd[0]`을 닫으며, `cmd2->outfile`이 있으면 출력 리디렉션을 설정한 다음 `cmd2`를 실행하라고 요구한다. exec가 실패하면 `perror` 후 `exit(127)`로 끝난다. 249~275번 줄이 이 부분이다.
 
 ```c
-/* TODO 6: fork()로 자식2를 생성하세요 (cmd2 실행). */
+/* TODO 6: Create child 2 with fork() (to execute cmd2). */
 pid_t pid2 = fork();
 if (pid2 < 0) {
     perror("fork");
@@ -647,19 +647,19 @@ if (pid2 < 0) {
 }
 
 if (pid2 == 0) {
-    /* 자식2: cmd2의 stdin을 파이프 읽기 끝으로 연결 */
-    close(fd[1]);                      /* 쓰기 끝은 사용 안 함 */
-    dup2(fd[0], STDIN_FILENO);         /* stdin → 파이프 읽기 끝 */
-    close(fd[0]);                      /* dup2 후 원래 fd는 닫기 */
+    /* Child 2: Connect cmd2's stdin to pipe read end */
+    close(fd[1]);                      /* Write end not used */
+    dup2(fd[0], STDIN_FILENO);         /* stdin → pipe read end */
+    close(fd[0]);                      /* Close original fd after dup2 */
 
-    if (cmd2->outfile != NULL) {       /* cmd2에 출력 리디렉션이 있으면 */
+    if (cmd2->outfile != NULL) {       /* If cmd2 has output redirection */
         int outfd = open(cmd2->outfile, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (outfd < 0) { perror(cmd2->outfile); exit(1); }
         dup2(outfd, STDOUT_FILENO);
         close(outfd);
     }
 
-    execvp(cmd2->argv[0], cmd2->argv); /* cmd2 실행 */
+    execvp(cmd2->argv[0], cmd2->argv); /* Execute cmd2 */
     perror("minishell");
     exit(127);
 }
@@ -672,16 +672,16 @@ if (pid2 == 0) {
 TODO 7은 부모가 파이프의 양쪽 끝(`fd[0]`, `fd[1]`)을 모두 닫고, `waitpid`로 자식1과 자식2의 종료를 기다린 뒤 `cmd2`의 종료 상태를 반환하라고 요구한다. 278~287번 줄이 이 부분이다.
 
 ```c
-/* TODO 7: 부모에서 정리하세요. */
-close(fd[0]);                    /* 부모의 파이프 fd 닫기 (매우 중요!) */
+/* TODO 7: Clean up in the parent. */
+close(fd[0]);                    /* Close parent's pipe fds (very important!) */
 close(fd[1]);
 
 int status;
-waitpid(pid1, NULL, 0);          /* 자식1(cmd1) 종료 대기 */
-waitpid(pid2, &status, 0);       /* 자식2(cmd2) 종료 대기 + 상태 수집 */
+waitpid(pid1, NULL, 0);          /* Wait for child 1 (cmd1) to terminate */
+waitpid(pid2, &status, 0);       /* Wait for child 2 (cmd2) to terminate + collect status */
 
 if (WIFEXITED(status))
-    return WEXITSTATUS(status);  /* cmd2의 종료 코드 반환 (셸 관례) */
+    return WEXITSTATUS(status);  /* Return cmd2's exit code (shell convention) */
 return -1;
 ```
 
@@ -746,7 +746,7 @@ flowchart LR
 두 프로그램은 표준 C 라이브러리와 POSIX 시스템 콜만 쓰므로 `gcc -Wall`로 바로 빌드한다.
 
 ```bash
-# 레포지토리 루트에서 풀이 디렉토리로 이동
+# Move from the repository root to the solution directory
 cd Coursework/HW01_Process-1/Solution
 
 # pingpong
@@ -763,15 +763,15 @@ gcc -Wall -o minishell minishell.c
 과제는 프로그램마다 자동 테스트 스크립트를 배포했다. `Original/tests/`의 원본은 메시지가 한국어이고 기본 소스 경로가 `../skeleton/`의 파일이다. `Solution/`의 두 스크립트는 원본의 메시지와 주석을 영어로 옮기고 기본 경로를 같은 폴더의 `.c` 파일로 바꾼 것이며, 검사 내용은 원본과 같다.
 
 ```bash
-# Solution 디렉토리에서 실행 (기본값: 같은 경로의 .c 파일 컴파일)
+# Run in the Solution directory (default: compiles .c files in the same path)
 ./test_pingpong.sh
 ./test_minishell.sh
 
-# 다른 경로의 소스 파일을 지정할 수도 있음
+# You can also specify a source file at a different path
 ./test_pingpong.sh /path/to/pingpong.c
 ./test_minishell.sh /path/to/minishell.c
 
-# 배포된 원본 스크립트로 검사 (Solution 디렉토리 기준)
+# Check with the distributed original scripts (from the Solution directory)
 cd ../Original/tests
 ./test_pingpong.sh ../../Solution/pingpong.c
 ./test_minishell.sh ../../Solution/minishell.c
@@ -832,12 +832,12 @@ $ ./test_minishell.sh
 - 각 프로세스에서 불필요한 fd를 닫아야 한다.
 
 ```text
-fd 소유 상황 (fork() 후):
+fd ownership (after fork()):
 
-             fd[0]  fd[1]
-       부모:   ✕      ✕     ← 둘 다 닫기
-자식1(cmd1):   ✕      ✓     ← fd[0] 닫기, fd[1]을 stdout에 연결 후 닫기
-자식2(cmd2):   ✓      ✕     ← fd[1] 닫기, fd[0]을 stdin에 연결 후 닫기
+               fd[0]  fd[1]
+     Parent:     ✕      ✕     ← close both
+Child 1(cmd1):   ✕      ✓     ← close fd[0], connect fd[1] to stdout then close
+Child 2(cmd2):   ✓      ✕     ← close fd[1], connect fd[0] to stdin then close
 ```
 
 *그림 10. fork() 후 프로세스별 파이프 fd 처리*

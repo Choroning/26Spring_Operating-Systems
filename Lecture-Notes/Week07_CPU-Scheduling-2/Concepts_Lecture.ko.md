@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-11-27
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 5 (5.3.4-5.8)
 
@@ -116,7 +116,7 @@
 우선순위에 따른 실행 순서는 **P2 (1) → P5 (2) → P1 (3) → P3 (4) → P4 (5)** 이다.
 
 ```text
-간트 차트:
+Gantt Chart:
 +----+--------+------------------+------+----+
 | P2 |   P5   |        P1        |  P3  | P4 |
 +----+--------+------------------+------+----+
@@ -153,7 +153,7 @@
 타임 퀀텀은 2 ms이고, 작은 숫자가 높은 우선순위이다.
 
 ```text
-간트 차트:
+Gantt Chart:
 | P4          | P2 | P3 | P2 | P3 | P2 | P3     | P1 | P5 | P1 | P5 |
 0             7    9   11   13   15   16   20     22   24   26  27
 ```
@@ -191,23 +191,23 @@
 준비 큐를 프로세스 유형에 따라 여러 개의 **분리된 큐**로 나눈다(그림 3). 그림 4는 같은 구조를 나타낸 교재 Figure 5.8이다.
 
 ```text
-     가장 높은 우선순위
+     Highest priority
      +-----------------------------+
- --> | 시스템 프로세스              |  -->
-     +-----------------------------+
-     +-----------------------------+
- --> | 대화형 프로세스              |  -->
+ --> | System processes            |  -->
      +-----------------------------+
      +-----------------------------+
- --> | 대화형 편집 프로세스         |  -->
+ --> | Interactive processes       |  -->
      +-----------------------------+
      +-----------------------------+
- --> | 배치 프로세스                |  -->
+ --> | Interactive editing procs   |  -->
      +-----------------------------+
      +-----------------------------+
- --> | 학생 프로세스                |  -->
+ --> | Batch processes             |  -->
      +-----------------------------+
-     가장 낮은 우선순위
+     +-----------------------------+
+ --> | Student processes           |  -->
+     +-----------------------------+
+     Lowest priority
 ```
 
 *그림 3. 프로세스 유형별로 분리된 다섯 개의 준비 큐*
@@ -275,14 +275,14 @@ CPU 버스트가 30 ms인 프로세스 **P**가 다음과 같이 구성된 MLFQ�
 - **Q0**은 퀀텀 8인 RR, **Q1**은 퀀텀 16인 RR, **Q2**는 FCFS(퀀텀 없음)이다.
 
 ```text
-단계 1: Q0에서 8 ms 실행 (RR, q=8)
-        남은 버스트 = 22 ms, 퀀텀 소진 -> Q1로 강등
+Step 1: P runs 8 ms in Q0 (RR, q=8)
+        remaining burst = 22 ms, quantum exhausted -> demoted to Q1
 
-단계 2: Q1에서 16 ms 실행 (RR, q=16)
-        남은 버스트 = 6 ms, 퀀텀 소진 -> Q2로 강등
+Step 2: P runs 16 ms in Q1 (RR, q=16)
+        remaining burst = 6 ms, quantum exhausted -> demoted to Q2
 
-단계 3: Q2에서 6 ms 실행 (FCFS)
-        남은 버스트 = 0 -> 완료
+Step 3: P runs 6 ms in Q2 (FCFS)
+        remaining burst = 0 -> completed
 ```
 
 전체 버스트 길이에 따라 다음과 같이 분류된다.
@@ -348,7 +348,7 @@ int main(int argc, char *argv[]) {
 
     pthread_attr_init(&attr);
 
-    /* 현재 경쟁 범위 조회 */
+    /* Query the current contention scope */
     if (pthread_attr_getscope(&attr, &scope) != 0)
         fprintf(stderr, "Unable to get scheduling scope\n");
     else {
@@ -358,7 +358,7 @@ int main(int argc, char *argv[]) {
             printf("PTHREAD_SCOPE_SYSTEM\n");
     }
 
-    /* SCS(시스템 전역 경쟁) 요청 */
+    /* Request SCS (system-wide contention) */
     pthread_attr_setscope(&attr, PTHREAD_SCOPE_SYSTEM);
 
     for (i = 0; i < NUM_THREADS; i++)
@@ -368,9 +368,9 @@ int main(int argc, char *argv[]) {
     pthread_exit(0);
 }
 
-/* 각 스레드는 이 함수에서 실행을 시작한다 */
+/* Each thread begins execution in this function */
 void *runner(void *param) {
-    /* 작업 수행 */
+    /* do some work */
     pthread_exit(0);
 }
 ```
@@ -632,13 +632,13 @@ Rate-Monotonic 우선순위는 주기가 더 짧은 P1이 높다(**P1 > P2**).
 0~200 구간의 마감은 P1이 50, 100, 150, 200이고 P2가 100, 200이다. 하이퍼 주기는 50과 100의 최소공배수인 100이므로, 이 구간은 하이퍼 주기 두 개에 해당한다.
 
 ```text
-간트 차트 (주기 0 - 100):
+Gantt chart (period 0 - 100):
 
-|<-- P1 (20) -->|<------ P2 (30) ------>|<-- P1 (20) -->|<P2(5)>|<---- idle (25) ---->|
-0              20                      50              70      75                    100
+|<-- P1 (20) -->|<------ P2 (30) ------>|<-- P1 (20) -->|<P2(5)>|<--- idle (25) --->|
+0              20                      50              70      75                  100
                                                        ^
-                                                   시각 50에 P1의 새 주기 시작
-                                                   -> P1이 P2를 선점
+                                                   P1's new period starts at 50
+                                                   -> P1 preempts P2
 ```
 
 *그림 16. Rate-Monotonic 성공 예시의 간트 차트(첫 100 ms)*
@@ -665,11 +665,11 @@ N = 2 태스크에 대한 이론적 RM 상한은 $`N(2^{1/N} - 1) = 2(\sqrt{2} -
 **93.75% > 82.8%** 이므로 RM은 실패할 수 있다. 실제로 확인하면 다음과 같다.
 
 ```text
- |<-- P1(25ms) -->|<-- P2(25ms) -->| P1 선점|<P2(10ms)>|
+ |<-- P1(25ms) -->|<-- P2(25ms) -->| P1 preempts|<P2(10ms)>|
  0               25               50       75        85
                                                     ^
-                                          P2 마감 = 80
-                                          미달!
+                                          P2's deadline = 80
+                                          MISSED!
 ```
 
 *그림 17. P2가 마감 80을 놓치는 Rate-Monotonic 실패 예시*
@@ -723,12 +723,12 @@ RM이 실패했던 같은 태스크 집합을 EDF로 스케줄링한다.
 EDF 실행 과정은 다음과 같다.
 
 ```text
- 시각 0:  P1 마감=50, P2 마감=80  -> P1 먼저(마감 더 가까움)
- 시각 25: P1 완료; P2 시작
- 시각 50: P1 새 주기, P1 마감=100, P2 마감=80(여전히)
-          P2의 마감이 더 가까움 -> P2 계속 실행! (RM과 달리 선점 안 함)
- 시각 60: P2 완료(총 35 ms 실행); P1 시작
- 시각 85: P1 완료(25 ms 실행)
+ Time 0:  P1 deadline=50, P2 deadline=80  -> P1 first (deadline closer)
+ Time 25: P1 done; P2 starts
+ Time 50: P1 new period, P1 deadline=100, P2 deadline=80 (still)
+          P2's deadline is closer -> P2 continues! (unlike RM which would preempt)
+ Time 60: P2 done (35 ms total executed); P1 starts
+ Time 85: P1 done (25 ms executed)
 ```
 
 ```text
@@ -843,17 +843,17 @@ CFS가 항상 최소 vruntime을 선택하므로 **높은 우선순위 태스크
 초기 vruntime은 A = 0, B = 0, C = 0이다.
 
 ```text
- 단계 1: A 실행(10 ms)  -> A.vruntime = 10
-         vruntime 상태: A=10, B=0, C=0  -> B와 C가 최소로 동점 -> B 선택
+ Step 1: A runs (10 ms)  -> A.vruntime = 10
+         vruntimes: A=10, B=0, C=0  -> B and C tie for min -> B selected
 
- 단계 2: B 실행(10 ms)  -> B.vruntime = 10
-         vruntime 상태: A=10, B=10, C=0  -> C가 최소 -> C 선택
+ Step 2: B runs (10 ms)  -> B.vruntime = 10
+         vruntimes: A=10, B=10, C=0  -> C has min -> C selected
 
- 단계 3: C 실행(10 ms)  -> C.vruntime = 15 (nice=5로 빠르게 증가)
-         vruntime 상태: A=10, B=10, C=15  -> A와 B가 최소로 동점 -> A 선택
+ Step 3: C runs (10 ms)  -> C.vruntime = 15  (increases faster due to nice=5)
+         vruntimes: A=10, B=10, C=15  -> A and B tie for min -> A selected
 
- 단계 4: A 실행(10 ms)  -> A.vruntime = 20
-         vruntime 상태: A=20, B=10, C=15  -> B가 최소 -> B 선택
+ Step 4: A runs (10 ms)  -> A.vruntime = 20
+         vruntimes: A=20, B=10, C=15  -> B has min -> B selected
 ```
 
 이 예시는 C(nice = 5)의 vruntime이 실제 시간의 1.5배 속도로 증가한다고 단순화하여 가정한다. 관찰한 점은 다음과 같다.
@@ -889,9 +889,9 @@ CFS는 실행 가능한 태스크를 **vruntime**을 키로 하는 **레드-블�
     T0 (vr=10)  T2 (vr=20)  T4 (vr=30)  T6 (vr=40)
      ^
      |
-   leftmost 노드
-   = 최소 vruntime
-   = 다음에 실행될 태스크
+   leftmost node
+   = smallest vruntime
+   = NEXT to run
 ```
 
 *그림 20. vruntime을 키로 하는 CFS의 레드-블랙 트리*
@@ -964,20 +964,20 @@ Windows API는 우선순위를 **6개의 우선순위 클래스**로 묶고, 각
 Windows는 동작에 따라 스레드 우선순위를 동적으로 조정한다.
 
 ```text
- 기본 우선순위 = 8 (NORMAL 클래스, NORMAL 상대)
+ Base Priority = 8 (NORMAL class, NORMAL relative)
 
- 타임 퀀텀 소진
- --> 우선순위 감소(예: 8 -> 7)
- --> 기본 우선순위 아래로는 내려가지 않음
+ Time quantum exhausted
+ --> priority decreases (e.g., 8 -> 7)
+ --> never drops below base priority
 
- I/O 완료(키보드 입력)
- --> 큰 부스트(예: 8 -> 14)
+ I/O completion (keyboard input)
+ --> large priority boost (e.g., 8 -> 14)
 
- I/O 완료(디스크)
- --> 중간 부스트(예: 8 -> 10)
+ I/O completion (disk)
+ --> medium priority boost (e.g., 8 -> 10)
 
- 전경 윈도우
- --> 타임 퀀텀 3배 증가
+ Foreground window
+ --> time quantum is tripled
 ```
 
 **목표**는 대화형 스레드에 **좋은 응답 시간**을 주고(사용자 이벤트가 도착하면 큰 부스트) **I/O 장치를 바쁘게** 유지하는 것이다(I/O를 완료한 스레드를 빠르게 스케줄한다). 반면 퀀텀을 소진한 CPU 바운드 스레드는 기본 우선순위로 수렴한다. 이런 스레드도 여전히 실행되지만 대화형 작업을 방해하지 않는 범위에서 실행된다.
@@ -1127,12 +1127,12 @@ def mlfq_scheduler(processes, quanta=[8, 16]):
     gantt = []
 
     while not all_done(processes, completed):
-        # 1. 도착한 프로세스를 Q0에 삽입
-        # 2. Aging 확인: Q2에서 너무 오래 대기한 프로세스를 Q0로 승격
-        # 3. Q0 -> Q1 -> Q2 순으로 실행 가능한 프로세스 선택
-        # 4. 선택된 큐의 알고리즘에 따라 실행
-        # 5. 퀀텀 소진 시 강등, 완료 시 finish time 기록
-        # 6. 간트 차트와 통계 기록
+        # 1. Insert arriving processes into Q0
+        # 2. Check aging: promote processes that have waited too long in Q2 back to Q0
+        # 3. Select a runnable process in order Q0 -> Q1 -> Q2
+        # 4. Execute according to the selected queue's algorithm
+        # 5. On quantum exhaustion demote; on completion record finish time
+        # 6. Record Gantt chart and statistics
         pass
 
     return gantt, compute_statistics(completed)
@@ -1142,22 +1142,22 @@ def mlfq_scheduler(processes, quanta=[8, 16]):
 
 ```python
 def run_process(proc, queue_level, quanta, time):
-    """선택된 프로세스를 해당 큐의 퀀텀만큼 실행."""
-    if queue_level < 2:            # Q0 또는 Q1 -> RR
+    """Run the selected process for the queue's quantum."""
+    if queue_level < 2:            # Q0 or Q1 -> RR
         quantum = quanta[queue_level]
         run_time = min(proc.remaining, quantum)
-    else:                          # Q2 -> FCFS, 퀀텀 없음
+    else:                          # Q2 -> FCFS, no quantum
         run_time = proc.remaining
 
     proc.remaining -= run_time
     new_time = time + run_time
 
     if proc.remaining == 0:
-        # 프로세스 완료
+        # Process completed
         proc.finish_time = new_time
         return new_time, 'completed'
     else:
-        # 퀀텀 소진 -> 강등
+        # Quantum exhausted -> demote
         proc.queue_level = min(queue_level + 1, 2)
         return new_time, 'demoted'
 ```
