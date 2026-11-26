@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-18
+> **최종 수정일:** 2026-11-26
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 16, 17
 
@@ -11,7 +11,7 @@
 > 2. **멀웨어**와 **코드 주입**(버퍼 오버플로, shellcode와 NOP-sled, SQL injection)의 원리와 방어, **바이러스**와 **웜**의 차이를 설명할 수 있다
 > 3. **네트워크 위협**(sniffing, spoofing, MITM, DoS/DDoS, SYN flood, port scanning)을 구분하고 zombie와 botnet 개념을 설명할 수 있다
 > 4. **대칭/비대칭 암호**(AES, RSA), **해시**(SHA, salt), **디지털 서명과 인증서**, **TLS 핸드셰이크**, **사용자 인증**(3요소, OTP, MFA)을 설명할 수 있다
-> 5. **보호의 목표**와 핵심 원칙(최소 권한, compartmentalization, defense in depth), **보호 링**, **도메인과 도메인 전환**(setuid)을 설명할 수 있다
+> 5. **보호의 목표**와 핵심 원칙(최소 권한, 구획화, 심층 방어), **보호 링**, **도메인과 도메인 전환**(setuid)을 설명할 수 있다
 > 6. **접근 행렬**의 구현(global table, ACL, capability, lock-key)과 권한 회수 방법, **접근 제어 모델**(RBAC, DAC vs MAC, SELinux), **샌드박싱**과 **코드 서명**의 원리를 비교할 수 있다
 
 ---
@@ -240,7 +240,7 @@ void safe(char *input) {
 
 - `strcpy()`, `sprintf()`, `gets()`는 길이를 검사하지 않는 **위험한 함수**이다.
 - 대신 `strncpy()`, `snprintf()`처럼 *크기를 인식하는* 함수를 사용한다.
-- 컴파일러와 OS는 return address 앞에 검사용 값을 두어 덮어쓰기를 탐지하는 **스택 카나리(stack canary)**, 스택과 라이브러리의 주소를 실행할 때마다 바꾸는 **ASLR(Address Space Layout Randomization)**, 스택 같은 데이터 영역에서 코드를 실행하지 못하게 하는 **NX(No-eXecute) 비트**로 오버플로의 악용을 어렵게 한다.
+- 컴파일러와 OS는 반환 주소(return address) 앞에 검사용 값을 두어 덮어쓰기를 탐지하는 **스택 카나리(stack canary)**, 스택과 라이브러리의 주소를 실행할 때마다 바꾸는 **ASLR(Address Space Layout Randomization)**, 스택 같은 데이터 영역에서 코드를 실행하지 못하게 하는 **NX(No-eXecute) 비트**로 오버플로의 악용을 어렵게 한다.
 
 **버퍼 오버플로의 결과:** 다음은 스택 구조이며, 위쪽이 높은 주소이고 아래쪽이 낮은 주소이다.
 
@@ -262,9 +262,9 @@ void safe(char *input) {
 오버플로 크기에 따른 결과는 다음과 같다.
 1. **작은 오버플로:** 패딩 영역에 흡수되어 영향이 없다.
 2. **중간 오버플로:** 인접 변수를 덮어쓰며, 프로그램이 크래시할 수 있다.
-3. **큰 오버플로:** **return address가 손상**되어 임의 코드(shellcode)가 실행된다.
+3. **큰 오버플로:** **반환 주소가 손상**되어 임의 코드(shellcode)가 실행된다.
 
-> **[시스템프로그래밍]** 함수를 호출할 때마다 스택에 **스택 프레임(stack frame)** 이 하나 쌓이며, 여기에는 호출한 함수로 돌아갈 주소인 **return address**, 이전 프레임 포인터(x86의 saved EBP), 지역 변수가 들어간다. x86에서 스택은 높은 주소에서 낮은 주소로 자라지만 배열은 낮은 주소에서 높은 주소 쪽으로 채워지므로, `buffer`의 끝을 넘어 쓴 바이트는 그림 2처럼 그보다 높은 주소에 있는 지역 변수, saved EBP, return address를 차례로 덮어쓴다. 함수가 `ret` 명령으로 반환할 때 CPU는 스택에 저장된 return address로 점프하므로, 이 값을 바꾼 공격자가 다음에 실행될 코드를 정하게 된다.
+> **[시스템프로그래밍]** 함수를 호출할 때마다 스택에 **스택 프레임(stack frame)** 이 하나 쌓이며, 여기에는 호출한 함수로 돌아갈 주소인 **반환 주소**, 이전 프레임 포인터인 저장된 EBP(x86의 saved EBP), 지역 변수가 들어간다. x86에서 스택은 높은 주소에서 낮은 주소로 자라지만 배열은 낮은 주소에서 높은 주소 쪽으로 채워지므로, `buffer`의 끝을 넘어 쓴 바이트는 그림 2처럼 그보다 높은 주소에 있는 지역 변수, 저장된 EBP, 반환 주소를 차례로 덮어쓴다. 함수가 `ret` 명령으로 반환할 때 CPU는 스택에 저장된 반환 주소로 점프하므로, 이 값을 바꾼 공격자가 다음에 실행될 코드를 정하게 된다.
 
 ### 2.5 Shellcode와 NOP-sled
 
@@ -278,7 +278,7 @@ void exploit(void) {
 
 공격 과정은 다음과 같다.
 1. 공격자가 사용자 입력에 shellcode를 포함한다.
-2. 버퍼 오버플로로 return address를 shellcode 위치로 바꾼다.
+2. 버퍼 오버플로로 반환 주소를 shellcode 위치로 바꾼다.
 3. 함수가 반환할 때 shellcode가 실행된다.
 
 **NOP-sled:** 정확한 주소를 맞히기 어려우므로, shellcode 앞에 다수의 NOP(no-operation) 명령을 배치한다. 점프가 NOP 영역 어디에 떨어져도 *미끄러져(slide)* shellcode에 도달한다.
@@ -583,7 +583,7 @@ flowchart LR
 ```
 
 - **사전 공격(Dictionary Attack) 방지:** salt가 있으면 모든 사전 단어를 *salt 조합마다* 다시 해시해야 하므로 미리 계산한 rainbow table이 무력화된다.
-- UNIX `/etc/shadow` 파일은 해시된 비밀번호를 저장하며, superuser만 읽을 수 있다.
+- UNIX `/etc/shadow` 파일은 해시된 비밀번호를 저장하며, 슈퍼유저만 읽을 수 있다.
 
 ### 4.7 디지털 서명
 
@@ -836,9 +836,9 @@ flowchart LR
 | 개념            | 역할                                |
 |-----------------|-------------------------------------|
 | Need-to-Know    | **정책**: 어떤 접근을 허용할지 결정 |
-| Least Privilege | **메커니즘**: 정책을 구현하는 수단  |
+| 최소 권한       | **메커니즘**: 정책을 구현하는 수단  |
 
-*표 18. Need-to-Know와 Least Privilege의 역할*
+*표 18. Need-to-Know와 최소 권한의 역할*
 
 ---
 
@@ -1108,7 +1108,7 @@ ACL과 Capability List의 **절충안**이다.
 - **재획득(Reacquisition):** 주기적으로 capability를 삭제하여 재획득을 요구한다.
 - **역방향 포인터(Back-pointers):** 각 객체가 capability 포인터 리스트를 유지한다(MULTICS).
 - **간접 참조(Indirection):** 전역 테이블을 통해 간접 참조한다(CAL).
-- **키(Keys):** master key를 변경하여 기존 capability를 무효화한다.
+- **키(Keys):** 마스터 키를 변경하여 기존 capability를 무효화한다.
 
 ---
 
@@ -1239,7 +1239,7 @@ root 권한을 세분화하여 프로세스에 **필요한 권한**만 부여한
 
 **샌드박싱 구현 방법:**
 - **MAC 정책 기반:** SELinux 레이블을 사용한다(Android).
-- **System-call 필터링:** SECCOMP-BPF(Linux)는 프로세스가 호출할 수 있는 시스템 콜을 제한한다.
+- **시스템 콜 필터링:** SECCOMP-BPF(Linux)는 프로세스가 호출할 수 있는 시스템 콜을 제한한다.
 - **프로파일 기반:** Apple Seatbelt(macOS)는 Scheme 언어로 작성한 동적 프로파일을 바이너리별로 맞춤 적용한다.
 
 ### 12.2 샌드박스 프로파일 예시
@@ -1468,7 +1468,7 @@ print(rbac.check_access("Bob", "File1", "write"))    # False
 | 암호학 | 대칭(AES), 비대칭(RSA), 해시(SHA), salt를 사용하며, 해시(+salt)와 디지털 서명, 인증서로 무결성, 출처, 신원을 보장한다. |
 | TLS | 대칭 암호(빠름)와 비대칭 암호(안전한 키 교환)를 결합한 하이브리드 암호를 쓰며, 인증서 기반 핸드셰이크로 시작한다. |
 | 인증 | 비밀번호, 생체, OTP, MFA를 사용하며, 인증 요소는 아는 것, 가진 것, 자신인 것의 세 가지이다. |
-| 보호 원칙 | 최소 권한, 구획화, 심층 방어, need-to-know가 있으며, 정책과 메커니즘의 분리에 따라 need-to-know(정책)를 least-privilege(메커니즘)로 구현한다. |
+| 보호 원칙 | 최소 권한, 구획화, 심층 방어, need-to-know가 있으며, 정책과 메커니즘의 분리에 따라 need-to-know(정책)를 최소 권한(메커니즘)으로 구현한다. |
 | 보호 링 | Intel Ring, ARM Exception Level, TrustZone은 하드웨어 수준의 권한 계층이다. |
 | 접근 행렬 | 보호의 추상 모델이며, 실제 구현은 ACL(열 기반)과 Capability(행 기반)를 조합하여 open 시 ACL로 검증하고 이후 접근은 fd라는 capability로 빠르게 처리한다. Lock-Key는 둘의 절충안이다. |
 | RBAC/MAC/DAC | 역할 기반, 강제적, 임의적 접근 제어이며, root조차 정책으로 묶는 MAC이 가장 강력하다. |
@@ -1497,7 +1497,7 @@ print(rbac.check_access("Bob", "File1", "write"))    # False
    <details>
    <summary>정답</summary>
 
-   스택 프레임은 낮은 주소부터 `buffer[64]`, `지역 변수`, `Saved EBP`, `Return Address`(높은 주소 쪽) 순으로 배치되고, 오버플로는 낮은 주소에서 높은 주소 방향으로 인접 메모리를 덮는다. (1) **작은 오버플로:** 패딩 범위 안에서 멈춰 영향이 없다. (2) **중간 오버플로:** 인접 *지역 변수*와 *Saved EBP*(프레임 포인터)를 덮어 잘못된 값이나 크래시를 일으킨다. (3) **큰 오버플로:** **Return Address**까지 덮어, 함수가 반환할 때 제어 흐름이 공격자가 지정한 주소(주입한 shellcode)로 넘어가 **임의 코드 실행**이 일어난다. 방어 방법은 `strcpy` 대신 `strncpy` 같은 크기 인식 함수를 쓰는 것과, OS와 컴파일러가 제공하는 스택 카나리, ASLR, NX 비트이다.
+   스택 프레임은 낮은 주소부터 `buffer[64]`, `지역 변수`, `Saved EBP`, `Return Address`(높은 주소 쪽) 순으로 배치되고, 오버플로는 낮은 주소에서 높은 주소 방향으로 인접 메모리를 덮는다. (1) **작은 오버플로:** 패딩 범위 안에서 멈춰 영향이 없다. (2) **중간 오버플로:** 인접 *지역 변수*와 *저장된 EBP*(프레임 포인터)를 덮어 잘못된 값이나 크래시를 일으킨다. (3) **큰 오버플로:** **반환 주소**까지 덮어, 함수가 반환할 때 제어 흐름이 공격자가 지정한 주소(주입한 shellcode)로 넘어가 **임의 코드 실행**이 일어난다. 방어 방법은 `strcpy` 대신 `strncpy` 같은 크기 인식 함수를 쓰는 것과, OS와 컴파일러가 제공하는 스택 카나리, ASLR, NX 비트이다.
 
    </details>
 
@@ -1506,7 +1506,7 @@ print(rbac.check_access("Bob", "File1", "write"))    # False
    <details>
    <summary>정답</summary>
 
-   공격자는 return address를 shellcode의 *정확한* 시작 주소로 덮어써야 하는데, 스택 주소는 환경과 ASLR에 따라 달라져 정확히 맞히기 어렵다. **NOP-sled**는 shellcode 앞에 다수의 NOP(아무 일도 하지 않고 다음 명령으로 진행하는 명령)를 배치한 영역이다. 점프가 NOP 영역 *어디에라도* 떨어지면 CPU가 NOP들을 미끄러지듯 지나(slide) 결국 shellcode에 도달한다. 즉 NOP-sled는 맞혀야 할 과녁을 한 점에서 넓은 구간으로 키워 공격 성공 확률을 높인다. 이런 익스플로잇을 가져다 쓰는 초보 공격자를 *script kiddie*라 한다.
+   공격자는 반환 주소를 shellcode의 *정확한* 시작 주소로 덮어써야 하는데, 스택 주소는 환경과 ASLR에 따라 달라져 정확히 맞히기 어렵다. **NOP-sled**는 shellcode 앞에 다수의 NOP(아무 일도 하지 않고 다음 명령으로 진행하는 명령)를 배치한 영역이다. 점프가 NOP 영역 *어디에라도* 떨어지면 CPU가 NOP들을 미끄러지듯 지나(slide) 결국 shellcode에 도달한다. 즉 NOP-sled는 맞혀야 할 과녁을 한 점에서 넓은 구간으로 키워 공격 성공 확률을 높인다. 이런 익스플로잇을 가져다 쓰는 초보 공격자를 *script kiddie*라 한다.
 
    </details>
 
@@ -1537,12 +1537,12 @@ print(rbac.check_access("Bob", "File1", "write"))    # False
 
    </details>
 
-7. **정책 vs 메커니즘, Need-to-Know vs Least-Privilege:** 두 쌍의 개념이 어떻게 대응되는지 설명하라.
+7. **정책 vs 메커니즘, Need-to-Know vs 최소 권한:** 두 쌍의 개념이 어떻게 대응되는지 설명하라.
 
    <details>
    <summary>정답</summary>
 
-   **정책(Policy)** 은 *무엇*을 허용하고 금지할지를 정하고, **메커니즘(Mechanism)** 은 그것을 *어떻게* 강제할지를 정한다. 둘을 분리하면 정책이 바뀌어도 메커니즘(접근 행렬, ACL)을 고칠 필요가 없다. 이 구분은 보호에 그대로 대응한다. **Need-to-Know**는 프로세스가 현재 작업에 필요한 자원에만 접근하게 하는 *정책*이고, **Least-Privilege**는 그 정책을 실현하기 위해 최소한의 권한만 부여하는 *메커니즘(수단)* 이다. 즉 need-to-know(정책)를 least-privilege(메커니즘)로 구현한다. 둘 다 침해가 일어났을 때 피해 범위를 좁히는 것이 목적이다.
+   **정책(Policy)** 은 *무엇*을 허용하고 금지할지를 정하고, **메커니즘(Mechanism)** 은 그것을 *어떻게* 강제할지를 정한다. 둘을 분리하면 정책이 바뀌어도 메커니즘(접근 행렬, ACL)을 고칠 필요가 없다. 이 구분은 보호에 그대로 대응한다. **Need-to-Know**는 프로세스가 현재 작업에 필요한 자원에만 접근하게 하는 *정책*이고, **최소 권한**은 그 정책을 실현하기 위해 최소한의 권한만 부여하는 *메커니즘(수단)* 이다. 즉 need-to-know(정책)를 최소 권한(메커니즘)으로 구현한다. 둘 다 침해가 일어났을 때 피해 범위를 좁히는 것이 목적이다.
 
    </details>
 

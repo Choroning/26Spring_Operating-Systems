@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Summary-Sheet.md) | [한국어](Summary-Sheet.ko.md)
 
-> **최종 수정일:** 2026-11-18
+> **최종 수정일:** 2026-11-26
 
 ---
 
@@ -56,7 +56,7 @@
 | Marshalling | 마샬링(Marshalling) | 데이터를 전송 형식으로 변환 |
 | Concurrency | 동시성(Concurrency) | 여러 작업 진행 중 (인터리빙) |
 | Parallelism | 병렬성(Parallelism) | 실제 동시 실행 (멀티코어) |
-| Amdahl's Law | 암달의 법칙(Amdahl's Law) | speedup ≤ 1/(S+(1-S)/N) |
+| Amdahl's Law | 암달의 법칙(Amdahl's Law) | 속도 향상 ≤ 1/(S+(1-S)/N) |
 | Race Condition | 경쟁 조건(Race Condition) | 비원자적 공유 접근 버그 |
 | Mutex | 뮤텍스(Mutex) | 상호 배제 잠금 |
 | TLB | 변환 참조 버퍼 | 가상→물리 주소 변환 캐시 |
@@ -202,7 +202,7 @@ stateDiagram-v2
 - **PC(프로그램 카운터, Program Counter)**
 - **CPU 레지스터**
 - **CPU 스케줄링 정보** (우선순위)
-- **메모리 관리 정보** (base/limit, page table)
+- **메모리 관리 정보** (베이스/리밋, 페이지 테이블)
 - **계정 정보** (PID, CPU 시간)
 - **I/O 정보** (열린 파일 목록)
 
@@ -239,12 +239,12 @@ if (pid == 0) {                          // 자식
 ### exec() 함수 계열 (l=list, v=vector, p=PATH, e=env)
 | 함수 | 인자 | 경로 | 환경 |
 |---|---|---|---|
-| `execl` | list | full path | 상속 |
+| `execl` | list | 전체 경로 | 상속 |
 | `execlp` | list | PATH 검색 | 상속 |
-| `execle` | list | full path | 지정 |
-| `execv` | vector | full path | 상속 |
+| `execle` | list | 전체 경로 | 지정 |
+| `execv` | vector | 전체 경로 | 상속 |
 | `execvp` | vector | PATH 검색 | 상속 |
-| `execve` | vector | full path | 지정 |
+| `execve` | vector | 전체 경로 | 지정 |
 
 *표 9. exec() 함수 계열의 인자, 경로, 환경 전달 방식*
 
@@ -351,7 +351,7 @@ printf("redirected");       // out.txt에 기록
 4. 부모: **양쪽 fd 모두 close**, `wait × 2`
 
 ### 소켓(Socket)
-- IP + Port 조합, 로컬 루프백 = `127.0.0.1`
+- IP + 포트 조합, 로컬 루프백 = `127.0.0.1`
 - Well-known: 22(SSH) 80(HTTP) 443(HTTPS) 53(DNS) 25(SMTP) 21(FTP)
 - TCP (연결형, 신뢰성) vs UDP (비연결형, 빠름)
 
@@ -398,7 +398,7 @@ printf("redirected");       // out.txt에 기록
 ### 암달의 법칙(Amdahl's Law)
 $$ \text{speedup} \le \frac{1}{S + \frac{1-S}{N}} $$
 
-N→∞ 에서 **speedup → 1/S** (상한)
+N→∞ 에서 **속도 향상 → 1/S** (상한)
 
 | S | N=2 | N=4 | N=8 | N→∞ |
 |---|---|---|---|---|
@@ -530,7 +530,7 @@ pool.shutdown();
 ### 스레딩 이슈 5가지
 #### ① fork() / exec()
 - POSIX: **호출 스레드만 복제**
-- 다른 스레드가 mutex 보유 중 → 자식이 **고아 락(Orphaned Lock)** 상속 위험
+- 다른 스레드가 뮤텍스 보유 중 → 자식이 **고아 락(Orphaned Lock)** 상속 위험
 - 안전: fork 직후 즉시 exec
 
 #### ② 시그널
@@ -593,7 +593,7 @@ ThreadLocal<Integer> t;             // Java
 ## 7. 6주차: CPU 스케줄링 기본 알고리즘
 
 ### CPU-I/O 버스트
-프로세스 = CPU 버스트(CPU Burst) ↔ I/O 버스트(I/O Burst) 반복. I/O-bound (짧은 버스트 많음) / CPU-bound (긴 버스트 적음).
+프로세스 = CPU 버스트(CPU Burst) ↔ I/O 버스트(I/O Burst) 반복. I/O 바운드 (짧은 버스트 많음) / CPU 바운드 (긴 버스트 적음).
 
 ### 스케줄링 결정 시점
 1. Running → Waiting (비선점)
@@ -720,9 +720,9 @@ $$ \tau_{n+1} = \alpha t_n + (1-\alpha)\tau_n $$
 - **3가지 규칙:**
   1. 새 프로세스 → 최상위 큐
   2. 퀀텀 소진 → 하위로 **강등(Demotion)**
-  3. 오래 대기 → 상위로 **승격(Promotion)** (aging)
+  3. 오래 대기 → 상위로 **승격(Promotion)** (노화)
 - 행동 관찰로 **자동 분류** → SJF 근사
-- 짧은 작업과 I/O bound = 상위 / CPU bound = 하위로 자연 분화
+- 짧은 작업과 I/O 바운드 = 상위 / CPU 바운드 = 하위로 자연 분화
 - 현대 UNIX 계열 기본
 
 ### 스레드 스케줄링 범위
@@ -739,7 +739,7 @@ $$ \tau_{n+1} = \alpha t_n + (1-\alpha)\tau_n $$
 
 #### 프로세서 친화도(Processor Affinity)
 - 같은 CPU 유지 → **캐시 보존**
-- Soft (가능한) / Hard (강제)
+- 약한 친화도 (가능한) / 강한 친화도 (강제)
 
 #### NUMA
 코어마다 메모리 지연 다름 → 로컬 메모리 근처 코어에 배치
@@ -754,9 +754,9 @@ $$ \tau_{n+1} = \alpha t_n + (1-\alpha)\tau_n $$
 **스케줄링 힌트:** 같은 물리 코어의 두 번째 HW 스레드보다 **다른 물리 코어 먼저** 할당.
 
 ### 실시간 스케줄링(Real-Time Scheduling)
-#### Soft vs Hard
-- Soft: 최선 노력 (비디오, 게임)
-- Hard: 마감(Deadline) 보증 (항공, 의료)
+#### 연성 vs 경성
+- 연성 실시간: 최선 노력 (비디오, 게임)
+- 경성 실시간: 마감(Deadline) 보증 (항공, 의료)
 
 #### Rate-Monotonic (RMS)
 - **고정 우선순위 = 1/주기(Period)**
@@ -768,7 +768,7 @@ $$ \tau_{n+1} = \alpha t_n + (1-\alpha)\tau_n $$
 - 이론상 **100%** 이용률 가능
 - 마감 정보 필요
 
-#### Priority Inversion과 상속 프로토콜
+#### 우선순위 역전과 상속 프로토콜
 - T3(낮) 뮤텍스 보유 + T1(높) 대기 + T2(중)이 T3 선점 → T1이 T2에 간접 블록
 - **해결:** 블로킹하는 태스크의 우선순위를 일시 상승 (우선순위 상속(Priority Inheritance))
 
@@ -883,7 +883,7 @@ OMP_NUM_THREADS=4 ./prog                   # OpenMP 스레드(Thread) 수
 ### 암달의 법칙
 $$ \text{speedup} \le \frac{1}{S + \frac{1-S}{N}} $$
 - S: 순차 비율, N: 코어 수
-- N→∞: speedup → 1/S
+- N→∞: 속도 향상 → 1/S
 
 ### SJF 지수 평균
 $$ \tau_{n+1} = \alpha t_n + (1-\alpha)\tau_n $$
@@ -993,9 +993,9 @@ N→∞ 에서 ≈ **0.693** (69.3%)
 4. **Pipe close 규칙:** 사용 안 하는 끝 **모두** close (부모도 포함)
 5. **`write(fd, msg, strlen(msg))` vs `sizeof(msg)`:** 포인터면 포인터 크기 반환됨
 6. **`fd[WRITE_END]`와 `+1`:** null 포함해 전송해야 `printf("%s")` 정상 동작
-7. **`pthread_create(&t, NULL, f, &i)` 루프:** `i` 주소 공유 → race. `ids[i]` 배열로 해결
+7. **`pthread_create(&t, NULL, f, &i)` 루프:** `i` 주소 공유 → 경쟁 조건. `ids[i]` 배열로 해결
 8. **Thread.start() vs run():** run() 직접 호출은 같은 스레드에서 실행 (버그)
-9. **fork() 후 mutex 상속:** 다른 스레드가 잡고 있었으면 자식은 영원히 풀 수 없음
+9. **fork() 후 뮤텍스 상속:** 다른 스레드가 잡고 있었으면 자식은 영원히 풀 수 없음
 10. **FCFS 호위 효과:** 같은 프로세스 집합이라도 **도착 순서**에 따라 평균 대기가 크게 다름
 11. **RR 타임 퀀텀:** 너무 작으면 오버헤드, 너무 크면 FCFS. 80% 규칙 적용
 12. **SJF 기아:** 긴 프로세스가 무한 대기 가능 → 노화로 해결
