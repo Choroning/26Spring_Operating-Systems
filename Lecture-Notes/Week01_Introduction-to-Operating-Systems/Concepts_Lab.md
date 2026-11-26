@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Concepts_Lab.md) | [한국어](Concepts_Lab.ko.md)
 
-> **Last Updated:** 2026-11-18
+> **Last Updated:** 2026-11-26
 
 > **Learning Objectives:**
 > 1. Install and authenticate a coding agent such as Gemini CLI or Claude Code
@@ -24,7 +24,6 @@
   - [7.1 Applying RALPH in Practice](#71-applying-ralph-in-practice)
 - [8. Task 5: Build a Mini OS](#8-task-5-build-a-mini-os)
   - [8.1 What to Observe](#81-what-to-observe)
-- [Glossary](#glossary)
 - [Summary](#summary)
 - [Self-Check Questions](#self-check-questions)
 
@@ -52,7 +51,7 @@ graph LR
 
 ## 2. The Concept of a Coding Agent
 
-A coding agent is an AI-based CLI tool that generates code by **understanding context**.
+> **Definition:** A **coding agent** is an AI-based CLI tool that generates code by understanding context.
 
 ```mermaid
 graph LR
@@ -123,6 +122,8 @@ gemini --version    # or: claude --version
 
 `npm` is the package manager for Node.js. If it is not installed, you must first install the LTS version from [the official Node.js website](https://nodejs.org). After installation, you can verify it by running `node --version` and `npm --version` in the terminal.
 
+> **Definition:** **LTS (Long-Term Support)** is a release line that receives security and bug fixes for an extended period; for Node.js it is the version recommended for most users.
+
 The `-g` in `npm install -g` stands for **global**, meaning the package is installed system-wide rather than in the current project. With a global installation, you can run commands like `gemini` or `claude` directly from any terminal location. Without `-g`, the package is installed only in the current directory's `node_modules/` and cannot be used as a global command.
 
 ---
@@ -185,7 +186,7 @@ Save this README, because the next task (Task 4) improves it.
 
 > **Definition:** A **rubric** is a structured set of criteria used to evaluate the quality of a deliverable.
 
-Create a **verifiable evaluation rubric** and use it to iteratively improve the quality of the output.
+Create a verifiable evaluation rubric and use it to iteratively improve the quality of the output.
 
 ![Figure 3. Ralph Wiggum, the character that symbolizes the RALPH technique](../../images/Week01_Ralph-Wiggum.png)
 
@@ -259,13 +260,19 @@ graph LR
 
 *Figure 4. Expected output files of the mini OS build and the role of each file*
 
-Because a powered-on x86 CPU starts in **real mode**, in which it can access only 1 MB of memory, a step that switches the CPU to **protected mode**, which enables full memory access and hardware protection features (such as memory segmentation and privilege levels), is needed before the kernel runs. In Figure 4, `boot.asm` performs this step.
+Because a powered-on x86 CPU starts in real mode, a step that switches the CPU to protected mode is needed before the kernel runs. In Figure 4, `boot.asm` performs this step.
 
-> **Definition:** **Bootloader.** The program that loads the kernel into memory and switches the CPU from real mode to protected mode. A 32-bit kernel can run only after this switch is complete.
+> **Definition:** **Real mode** is the mode in which an x86 CPU first runs when powered on; in it the CPU can access only 1 MB of memory.
+
+> **Definition:** **Protected mode** is the x86 operating mode that enables full memory access and hardware protection features (such as memory segmentation and privilege levels).
+
+> **Definition:** A **bootloader** is the program that loads the kernel into memory and switches the CPU from real mode to protected mode. A 32-bit kernel can run only after this switch is complete.
+
+> **Definition:** A **linker script** is a file that tells the linker where in memory, and in what order, the sections of code and data are placed.
 
 > **[Computer Architecture]** With legacy BIOS booting, when a computer is powered on, the BIOS loads the boot sector (512 bytes) into memory and executes it (UEFI loads an EFI executable instead of a boot sector). `boot.asm` is this boot sector code, which starts in Real Mode, transitions to Protected Mode, and then loads the kernel (`kernel.c`). `linker.ld` is a linker script that specifies where the kernel code and data are placed in memory.
 
-For regular applications, the OS manages memory layout, but when developing an OS itself, you must specify where the code is loaded in memory yourself. The **linker script** is what performs this role. For example, the bootloader must be located at memory address `0x7C00`, and the kernel code must be placed at the address where the bootloader loads it; this is specified in the linker script through the starting addresses and ordering of `.text`, `.data`, and `.bss` sections. `.text` holds executable code, `.data` holds initialized variables, and `.bss` holds uninitialized variables. `0x7C00` is the memory address where the BIOS places the boot sector, a convention established decades ago by the IBM PC BIOS. Without a linker script, the linker would use its default layout for regular applications and booting would fail.
+For regular applications, the OS manages memory layout, but when developing an OS itself, you must specify where the code is loaded in memory yourself. The linker script is what performs this role. For example, the bootloader must be located at memory address `0x7C00`, and the kernel code must be placed at the address where the bootloader loads it; this is specified in the linker script through the starting addresses and ordering of `.text`, `.data`, and `.bss` sections. `.text` holds executable code, `.data` holds initialized variables, and `.bss` holds uninitialized variables. `0x7C00` is the memory address where the BIOS places the boot sector, a convention established decades ago by the IBM PC BIOS. Without a linker script, the linker would use its default layout for regular applications and booting would fail.
 
 ### 8.1 What to Observe
 
@@ -287,20 +294,6 @@ It is highly likely that the OS code generated by the agent will produce build e
 > **Key Point:** Coding agents are just tools, and understanding the output they generate is still **the user's own** responsibility.
 
 It is important to view agents as powerful assistants, not magic tools. If you submit agent-generated code without understanding it, there is no learning benefit. Always ask "Explain why you did it this way," and develop the habit of reading and understanding the generated code yourself.
-
----
-
-<br>
-
-## Glossary
-
-| English | Korean | One-Line Definition |
-|:-----|:-----|:-----|
-| LTS (Long-Term Support) | LTS | In Node.js, the stable, long-term support version recommended for most users. |
-| Real Mode | 리얼 모드 | The mode an x86 CPU runs in when it first starts, in which the CPU can access only 1 MB of memory. |
-| Protected Mode | 프로텍티드 모드 | The x86 CPU operating mode that enables full memory access and hardware protection features (such as memory segmentation and privilege levels). |
-
-*Table 2. Glossary*
 
 ---
 

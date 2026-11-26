@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **Last Updated:** 2026-11-18
+> **Last Updated:** 2026-11-26
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 1, 2
 
@@ -26,7 +26,6 @@
   - [1.7 Storage-Device Hierarchy](#17-storage-device-hierarchy)
   - [1.8 OS Structure](#18-os-structure)
   - [1.9 xv6](#19-xv6)
-- [Glossary](#glossary)
 - [Summary](#summary)
 - [Self-Check Questions](#self-check-questions)
 
@@ -38,14 +37,14 @@
 
 ### 1.1 Definition
 
-The kernel is the core program that starts when your computer boots and keeps running until the system shuts down; it manages all hardware resources and provides services to applications.
+> **Definition:** The **kernel** is the core program that starts when the computer boots and keeps running until the system shuts down; it manages all hardware resources and provides services to applications.
 
-- The **one program running at all times** on the computer is the **kernel**.
+- The kernel stays resident in memory from boot to shutdown.
 - Everything else is either a **system program** or an **application program**.
 
 **The OS is like a government.** The OS itself does not perform useful functions; rather, it provides an **environment** in which other programs can do useful work.
 
-> **Key Point:** The central concept in defining an OS is the **kernel**, the program that is always running. Programs outside the kernel (shell, compiler, GUI, etc.) are system programs, while word processors, games, etc. are application programs.
+> **Key Point:** The central concept in defining an OS is the kernel, the program that is always running. Programs outside the kernel (shell, compiler, GUI, etc.) are system programs, while word processors, games, etc. are application programs.
 
 ### 1.2 Where the OS Sits
 
@@ -56,7 +55,7 @@ The kernel is the core program that starts when your computer boots and keeps ru
 - The OS sits **between** hardware and applications.
 - It directly controls hardware and provides a **clean interface** to programs.
 
-> **Definition:** **Abstraction** means hiding complex internal details and providing a simplified interface to the layer above. For example, a driver lets you control a car without understanding the engine internals.
+> **Definition:** **Abstraction** means hiding complex internal details and providing a simplified interface to the layer above. For example, a driver can operate a car with only the steering wheel and pedals, without knowing the engine's internal structure.
 
 A computer system is layered as hardware → OS → applications → users, and each layer abstracts the complex details of the layer below and provides a simplified interface upward. Representative abstractions provided by the OS are processes (CPU), virtual memory (memory), and files (disk).
 
@@ -80,7 +79,7 @@ The resource allocator and the control program are two perspectives on the role 
 
 ### 1.4 Dual-Mode Operation
 
-**Dual-Mode Operation** means the CPU distinguishes between user mode and kernel mode when executing code.
+> **Definition:** **Dual-mode operation** is the way the CPU executes code while distinguishing between user mode and kernel mode.
 
 ```mermaid
 graph LR
@@ -96,7 +95,9 @@ graph LR
 
 *Figure 2. System call transitions between user mode and kernel mode*
 
-> **Definition:** A **trap** is a software-generated interrupt caused either by an error (e.g., division by zero or an invalid memory access) or by a program intentionally requesting help from the kernel (e.g., via a system call).
+> **Definition:** An **interrupt** is a signal a device sends to the CPU to report an event such as completed work and request handling; the CPU pauses its current work and runs the service routine for that interrupt.
+
+> **Definition:** A **trap** is a software-generated interrupt caused either by an error (e.g., division by zero or an invalid memory access) or by a program intentionally requesting help from the kernel (Section 1.5).
 
 | Mode | Mode Bit | Executing Entity |
 |:-----|:---------|:-----------------|
@@ -105,13 +106,19 @@ graph LR
 
 *Table 1. Mode bit and executing entity of kernel mode and user mode*
 
+> **Definition:** A **privileged instruction** is a CPU instruction (an I/O instruction, interrupt control, timer configuration, and so on) that could harm the system if misused, so the hardware restricts it to run only in kernel mode.
+
 Consider a bank. Employees (kernel mode) have vault access and can handle any operation. Customers (user mode) can only interact through the counter window (system calls). A customer who tries to jump over the counter is stopped immediately. This is the same principle as the hardware trapping a user-mode program that attempts a privileged instruction.
 
 The mode bit in Table 1 is stored inside the CPU, not in memory.
 
-> **[Computer Architecture]** The mode bit is typically stored in the CPU's **status register (PSW: Program Status Word)**. In RISC-V, the current mode is not directly visible in a register; when a trap occurs, the hardware records the mode before the trap in the SPP (Supervisor Previous Privilege) bit of the `sstatus` register, and `sret` uses it to decide which mode to return to. Since the hardware automatically changes the mode upon a trap, software cannot arbitrarily switch to kernel mode.
+> **Definition:** A **register** is a tiny, ultra-fast storage slot built directly into the CPU that holds the values the CPU is currently working with.
 
-Privileged instructions are CPU instructions (e.g., I/O instructions, interrupt control, timer configuration) that could harm the system if misused, so the hardware physically prevents them from executing outside kernel mode. If execution is attempted in user mode, the hardware generates a trap and transfers control to the OS, which is the core mechanism for OS self-protection.
+> **Definition:** A **status register** is a special register that stores flags indicating the current state of the CPU (e.g., which mode it is running in).
+
+> **[Computer Architecture]** The mode bit is typically stored in the CPU's status register (PSW: Program Status Word). In RISC-V, the current mode is not directly visible in a register; when a trap occurs, the hardware records the mode before the trap in the SPP (Supervisor Previous Privilege) bit of the `sstatus` register, and `sret` uses it to decide which mode to return to. Since the hardware automatically changes the mode upon a trap, software cannot arbitrarily switch to kernel mode.
+
+If the execution of a privileged instruction is attempted in user mode, the hardware generates a trap and transfers control to the OS, which is the core mechanism for OS self-protection.
 
 ### 1.5 System Calls
 
@@ -119,7 +126,8 @@ Privileged instructions are CPU instructions (e.g., I/O instructions, interrupt 
 
 *Figure 3. A user application invoking the open() system call*
 
-- A **system call** is the **only way** a user program can request OS services.
+> **Definition:** A **system call** is the only way a user program can request OS services.
+
 - A call proceeds as user program → C library → `syscall` instruction (trap) → kernel handling → return.
 - The `syscall` instruction (on x86-64; RISC-V uses `ecall`) is a special CPU-level command, not a C function, that tells the hardware to stop executing user code and immediately hand control to the OS kernel.
 - Even a simple `cp in.txt out.txt` command generates many system calls, reaching **thousands** when the file is large.
@@ -151,12 +159,14 @@ graph TD
 
 *Figure 4. Bus, interrupts, and DMA connecting the CPU, memory, and device controllers*
 
-- Devices notify the CPU of completed work via **interrupts**.
+> **Definition:** A **bus** is a communication pathway inside the computer that transfers data between components such as the CPU, memory, and I/O devices.
+
+- Devices notify the CPU of completed work via interrupts.
 - **DMA (Direct Memory Access)** is a method for transferring large amounts of data without CPU intervention.
 
 An ISR (Interrupt Service Routine) is the kernel function that runs in response to a specific interrupt. The IVT (Interrupt Vector Table) is a lookup table that maps each interrupt number to its corresponding ISR.
 
-> **[Computer Architecture]** An **interrupt** is a mechanism by which a device sends a signal to the CPU to report an event such as task completion and request handling. The CPU pauses its current work and executes the corresponding Interrupt Service Routine (ISR) by consulting the Interrupt Vector Table (IVT). Without **DMA**, the CPU would have to transfer data byte by byte, which is highly inefficient. The DMA controller handles data transfer instead, and upon completion, notifies the CPU via an interrupt.
+> **[Computer Architecture]** When an interrupt arrives, the CPU pauses its current work and executes the corresponding Interrupt Service Routine (ISR) by consulting the Interrupt Vector Table (IVT). Without **DMA**, the CPU would have to transfer data byte by byte, which is highly inefficient. The DMA controller handles data transfer instead, and upon completion, notifies the CPU via an interrupt.
 
 ### 1.7 Storage-Device Hierarchy
 
@@ -195,6 +205,10 @@ Most modern OSes are **hybrid**, taking a pragmatic approach rather than adherin
 
 A monolithic kernel runs all services in kernel space, making it fast, but a single bug can crash the entire system. A microkernel keeps only minimal functionality (IPC, scheduling) in the kernel and runs the rest in user space, making it more stable but incurring greater context-switching overhead. Here, IPC (Inter-Process Communication) is how separate processes pass data to each other. Linux is monolithic but also provides modular flexibility through LKMs.
 
+> **Definition:** The **program counter (PC)** is the register that holds the location (address) of the instruction the CPU will execute next.
+
+> **Definition:** **Context switching** is saving the state (registers, program counter, etc.) of the running process and restoring the saved state of another process so that it can resume execution.
+
 ### 1.9 xv6
 
 - **xv6** is a simple Unix-like educational OS created by MIT.
@@ -228,7 +242,9 @@ xv6 implements processes, virtual memory, and the file system as follows.
 - `kernel/proc.c` implements the process table and state transitions.
 - Virtual memory is implemented with the RISC-V **Sv39** scheme, which uses a 3-level page table and 39-bit virtual addresses.
 - A **page table** maps virtual pages to physical frames for each process. The same virtual address maps to **different** physical locations in different processes, so the processes are isolated from each other.
-- Page tables enable **COW fork**, **lazy allocation**, **memory-mapped files**, and more.
+- Page tables enable **COW fork**, lazy allocation, **memory-mapped files**, and more.
+
+> **Definition:** **Lazy allocation** is the technique of not allocating physical memory when it is requested, but waiting until that memory is first accessed.
 
 The xv6 file system organizes persistent data into the following layers.
 
@@ -247,23 +263,6 @@ The xv6 file system organizes persistent data into the following layers.
 Each layer depends **only on the layer below**, which makes the design clean and modular.
 
 > **[Data Structures]** The directory structure of a file system is a **tree** starting from the root `/`. An inode is a data structure that stores file metadata (size, permissions, data block locations, etc.), while file names are stored in directory entries. The reason a single file can have multiple names (hard links) is precisely because of this separated structure; with hard links, the directory structure is strictly an acyclic graph rather than a tree.
-
----
-
-<br>
-
-## Glossary
-
-| English | Korean | One-Line Definition |
-|:-----|:-----|:-----|
-| Register | 레지스터 | A tiny, ultra-fast memory slot built directly into the CPU that holds the values the CPU is currently working with. |
-| Status Register | 상태 레지스터 | A special register that stores flags indicating the CPU's current state (e.g., which mode it is in). |
-| Bus | 버스 | A communication pathway inside the computer that transfers data between components (CPU, memory, I/O devices). |
-| Context Switching | 문맥 교환 | Saving the state (registers, PC, etc.) of the running process and restoring the state of another process so that it can resume execution. |
-| Program Counter (PC) | 프로그램 카운터 | The register that tracks which instruction the CPU will execute next. |
-| Lazy Allocation | 지연 할당 | Not allocating physical memory when it is requested, but waiting until the memory is first accessed. |
-
-*Table 5. Glossary*
 
 ---
 
