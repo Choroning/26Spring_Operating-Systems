@@ -2,7 +2,7 @@
 
 [Repository Guide](README.md) | [English](Course-Information.md) | [한국어](Course-Information.ko.md)
 
-> **Last Updated:** 2026-11-18
+> **Last Updated:** 2026-12-08
 
 ## Table of Contents
 
@@ -86,12 +86,6 @@
 | W14 | 6/3 (public holiday), 6/4 | Final Exam (Term Project) | W14_LEC_Security-And-Protection |
 | W15 | 6/10, 6/11 | Final Exam (Written) | - |
 | W16 | 6/17, 6/18 | Study Week | - |
-
-- Each week's slides were distributed as a lecture deck (`W##_LEC_`) and a lab deck (`W##_LAB_`), and they are organized in the `Week##` unit of the same number as `Concepts_Lecture` and `Concepts_Lab`, respectively. The units are listed in the [`Lecture-Notes` index](Lecture-Notes/README.md).
-- Weeks 7 and 14 have no lab deck.
-- In Week 14, 6/3 was the day of the 9th nationwide local elections (a public holiday).
-- Security and protection was planned for Week 13, but its slides were distributed as a Week 14 deck (`W14_LEC_Security-And-Protection`), so it is organized in the `Week14` unit.
-- HW1-HW5 are the take-home assignments of Weeks 2-6 and are listed in the [`Coursework` index](Coursework/README.md).
 
 ---
 
