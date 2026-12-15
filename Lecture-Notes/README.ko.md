@@ -2,7 +2,9 @@
 
 [레포지토리 안내](../README.ko.md) | [English](README.md) | [한국어](README.ko.md)
 
-> **최종 수정일:** 2026-11-26
+> **최종 수정일:** 2026-12-16
+
+## 강의 단원
 
 | 단원 | 주제 | 문서 |
 |:-----|:-----|:-----|
@@ -19,3 +21,12 @@
 | [12주차 가상 메모리](Week12_Virtual-Memory/) | 요구 페이징, Copy-on-Write, 페이지 교체와 LRU 근사 알고리즘, 프레임 할당과 스래싱, 메모리 압축, 커널 메모리 할당, xv6의 페이지 폴트 처리, COW 포크와 지연 할당 설계 | [강의 노트](Week12_Virtual-Memory/Concepts_Lecture.ko.md), [실습 노트](Week12_Virtual-Memory/Concepts_Lab.ko.md) |
 | [13주차 저장 장치 관리](Week13_Storage-Management/) | HDD 구조와 접근 시간, NVM 장치, HDD 스케줄링 알고리즘, 오류 탐지와 정정, 스왑 공간 관리, 저장 장치 부착, RAID, xv6 파일 시스템의 버퍼 캐시와 로깅, 파일 생성 추적, 큰 파일 지원 | [강의 노트](Week13_Storage-Management/Concepts_Lecture.ko.md), [실습 노트](Week13_Storage-Management/Concepts_Lab.ko.md) |
 | [14주차 보안과 보호](Week14_Security-Protection/) | 프로그램 위협, 시스템과 네트워크 위협, 암호학, 사용자 인증, 보호 링과 보호 도메인, 접근 행렬, 접근 제어 모델, 샌드박싱과 코드 서명 | [강의 노트](Week14_Security-Protection/Concepts_Lecture.ko.md) |
+
+## 보충 단원
+
+수업에서 다루지 않은 교재의 장(파일 시스템, 가상 머신)을 보충한 단원입니다.
+
+| 단원 | 주제 | 문서 |
+|:-----|:-----|:-----|
+| [14장 파일 시스템과 크래시 복구](Ch14_File-Systems-and-Crash-Recovery/) | 파일, 디렉토리, 아이노드 번호, 디스크 배치와 경로 해석, 연속 할당, 연결 할당, 색인 할당과 다단계 색인, 빈 공간 관리, 크래시 일관성 문제, fsck, 데이터 저널링과 순서 저널링, 저널을 이용한 복구 | [강의 노트](Ch14_File-Systems-and-Crash-Recovery/Concepts_Lecture.ko.md) |
+| [18장 가상 머신과 컨테이너](Ch18_Virtual-Machines-and-Containers/) | 가상 머신 모니터와 type 1, type 2 하이퍼바이저, trap-and-emulate와 Popek과 Goldberg의 조건, 이진 변환과 반가상화, 하드웨어 지원 가상화, 섀도 페이지 테이블과 중첩 페이징, 메모리 회수와 I/O 가상화, 네임스페이스, cgroup, 계층형 이미지, 가상 머신과 컨테이너의 비교 | [강의 노트](Ch18_Virtual-Machines-and-Containers/Concepts_Lecture.ko.md) |

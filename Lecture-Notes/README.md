@@ -2,7 +2,9 @@
 
 [Repository Guide](../README.md) | [English](README.md) | [한국어](README.ko.md)
 
-> **Last Updated:** 2026-11-18
+> **Last Updated:** 2026-12-16
+
+## Lecture Units
 
 | Unit | Topics | Documents |
 |:-----|:-----|:-----|
@@ -19,3 +21,12 @@
 | [Week 12 Virtual Memory](Week12_Virtual-Memory/) | Demand paging, copy-on-write, page replacement and LRU-approximation algorithms, frame allocation and thrashing, memory compression, kernel memory allocation, page fault handling in xv6, designing COW fork and lazy allocation | [Lecture notes](Week12_Virtual-Memory/Concepts_Lecture.md), [Lab notes](Week12_Virtual-Memory/Concepts_Lab.md) |
 | [Week 13 Storage Management](Week13_Storage-Management/) | HDD structure and access time, NVM devices, HDD scheduling algorithms, error detection and correction, swap-space management, storage attachment, RAID, the buffer cache and logging of the xv6 file system, tracing file creation, large file support | [Lecture notes](Week13_Storage-Management/Concepts_Lecture.md), [Lab notes](Week13_Storage-Management/Concepts_Lab.md) |
 | [Week 14 Security and Protection](Week14_Security-Protection/) | Program threats, system and network threats, cryptography, user authentication, protection rings and domains, access matrix, access-control models, sandboxing and code signing | [Lecture notes](Week14_Security-Protection/Concepts_Lecture.md) |
+
+## Supplementary Units
+
+These are supplementary units on textbook chapters that the classes did not cover (file systems, virtual machines).
+
+| Unit | Topics | Documents |
+|:-----|:-----|:-----|
+| [Chapter 14 File Systems and Crash Recovery](Ch14_File-Systems-and-Crash-Recovery/) | Files, directories, and inode numbers, on-disk layout and path resolution, contiguous, linked, and indexed allocation with multi-level indexes, free-space management, the crash-consistency problem, fsck, data journaling and ordered journaling, recovery from the journal | [Lecture notes](Ch14_File-Systems-and-Crash-Recovery/Concepts_Lecture.md) |
+| [Chapter 18 Virtual Machines and Containers](Ch18_Virtual-Machines-and-Containers/) | Virtual machine monitors and type 1 and type 2 hypervisors, trap-and-emulate and the Popek and Goldberg conditions, binary translation and paravirtualization, hardware-assisted virtualization, shadow page tables and nested paging, memory reclamation and I/O virtualization, namespaces, cgroups, layered images, comparison of virtual machines and containers | [Lecture notes](Ch18_Virtual-Machines-and-Containers/Concepts_Lecture.md) |

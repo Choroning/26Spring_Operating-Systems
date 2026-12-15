@@ -2,7 +2,7 @@
 
 [레포지토리 안내](README.ko.md) | [English](Course-Information.md) | [한국어](Course-Information.ko.md)
 
-> **최종 수정일:** 2026-12-08
+> **최종 수정일:** 2026-12-16
 
 ## 목차
 
@@ -92,6 +92,8 @@
 | 15주차 | 6/10, 6/11 | 기말고사 (필기) | - |
 | 16주차 | 6/17, 6/18 | 자율학습 주간 | - |
 
+`Ch14`와 `Ch18`은 수업에서 다루지 않은 교재의 장(파일 시스템, 가상 머신)을 보충한 단원이므로, 위 진도 표의 어느 주차에도 대응하지 않습니다.
+
 ---
 
 <br>
@@ -104,3 +106,4 @@
 | 참고 도서 | R. Cox, F. Kaashoek, and R. Morris, *xv6: a simple, Unix-like teaching operating system*, Sep. 2025. (xv6 교재) |
 | 참고 강의 | MIT 6.1810 Operating System Engineering ([강의 웹사이트](https://pdos.csail.mit.edu/6.1810/)), 실습 환경인 RISC-V용 xv6의 자료 |
 | 강의자료 | [교수자 제공 Markdown 노트와 슬라이드 (GitHub)](https://github.com/codingchild2424/2026-lecture-operating-system) |
+| 보충 단원 참고 자료 | R. H. Arpaci-Dusseau and A. C. Arpaci-Dusseau, *Operating Systems: Three Easy Pieces*, ver. 1.10. Arpaci-Dusseau Books, 2023. (OSTEP) |

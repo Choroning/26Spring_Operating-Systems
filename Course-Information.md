@@ -2,7 +2,7 @@
 
 [Repository Guide](README.md) | [English](Course-Information.md) | [한국어](Course-Information.ko.md)
 
-> **Last Updated:** 2026-12-08
+> **Last Updated:** 2026-12-16
 
 ## Table of Contents
 
@@ -92,6 +92,8 @@
 | W15 | 6/10, 6/11 | Final Exam (Written) | - |
 | W16 | 6/17, 6/18 | Study Week | - |
 
+`Ch14` and `Ch18` are supplementary units on textbook chapters that the classes did not cover (file systems, virtual machines), so they correspond to no week in the progress table above.
+
 ---
 
 <br>
@@ -104,3 +106,4 @@
 | Reference Book | R. Cox, F. Kaashoek, and R. Morris, *xv6: a simple, Unix-like teaching operating system*, Sep. 2025. (the xv6 book) |
 | Reference Course | MIT 6.1810 Operating System Engineering ([course website](https://pdos.csail.mit.edu/6.1810/)), resources for the RISC-V xv6 lab environment |
 | Lecture Slides | [Instructor's Markdown notes and slides (GitHub)](https://github.com/codingchild2424/2026-lecture-operating-system) |
+| Supplementary-Unit Reference | R. H. Arpaci-Dusseau and A. C. Arpaci-Dusseau, *Operating Systems: Three Easy Pieces*, ver. 1.10. Arpaci-Dusseau Books, 2023. (OSTEP) |
