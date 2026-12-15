@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **Last Updated:** 2026-11-17
+> **Last Updated:** 2026-12-16
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 5 (5.3.4-5.8)
 
@@ -79,6 +79,7 @@
   - [8.4 Lab: Sample Output](#84-lab-sample-output)
 - [Summary](#summary)
 - [Self-Check Questions](#self-check-questions)
+- [References](#references)
 
 ---
 
@@ -413,7 +414,7 @@ Under SMP, there are two main ways to organize ready queues, as shown in Figure 
 
 *Table 6. Pros and cons of a common ready queue and per-processor queues*
 
-**Modern SMP systems (Linux CFS, Windows) use per-processor queues** and solve imbalance via **load balancing** (Section 4.9).
+**Modern SMP systems (Linux, Windows) use per-processor queues** and solve imbalance via **load balancing** (Section 4.9).
 
 ### 4.3 Multicore and Memory Stall
 
@@ -477,7 +478,7 @@ On a **multithreaded multicore** processor, scheduling happens at two levels (Fi
 
 *Figure 12. Two levels of scheduling for software and hardware threads*
 
-**Level 1 (OS scheduler)**: It assigns **software threads** to **logical processors** (hardware threads). CFS, the Windows scheduler, and similar schedulers handle this level.
+**Level 1 (OS scheduler)**: It assigns **software threads** to **logical processors** (hardware threads). The Linux scheduler, the Windows scheduler, and similar schedulers handle this level.
 
 **Level 2 (Core hardware)**: It decides which hardware thread on a core runs in each cycle. The approaches are as follows.
 - **Round-robin** (UltraSPARC T3): It cycles through all hardware threads fairly.
@@ -513,7 +514,7 @@ On Linux, hard affinity is set via the `sched_setaffinity()` system call (or the
 - **Local memory access** is fast (low latency).
 - **Remote memory access** is slow because it must traverse the interconnect.
 
-**NUMA-aware scheduling**: Each process is placed on a CPU that is **local to** the memory it allocated. On Linux, CFS considers NUMA via a **scheduling domain hierarchy** (see Section 6.7).
+**NUMA-aware scheduling**: Each process is placed on a CPU that is **local to** the memory it allocated. The Linux scheduler considers NUMA via a **scheduling domain hierarchy** (see Section 6.7).
 
 > **Note:** **Practical Impact.** Ignoring NUMA on a multi-socket server can cause a **2× performance drop** on memory-intensive workloads. This is why high-performance database and HPC code often uses `numactl` or explicit NUMA APIs.
 
@@ -528,7 +529,7 @@ With per-processor queues, processors can become imbalanced, with one CPU having
 
 *Table 9. Push migration and pull migration*
 
-Most systems **use both together** (e.g., Linux CFS).
+Most systems **use both together** (e.g., Linux).
 
 **Conflict between load balancing and processor affinity**:
 - **Load balancing** wants to move processes around to even out load.
@@ -786,18 +787,20 @@ The scheduler admits new work only when enough shares are available, so it provi
 
 ### 6.1 Linux CFS: Overview and History
 
-**CFS (Completely Fair Scheduler)** has been the default Linux scheduler since kernel **2.6.23** (2007).
+**CFS (Completely Fair Scheduler)** was the default Linux scheduler from kernel **2.6.23** (2007) through 6.5.
 
 **History:**
 - Before Linux 2.5, a traditional UNIX scheduler was used (simple, but with poor SMP scaling).
 - **Linux 2.5** introduced the **O(1) scheduler** (constant-time operations, good SMP support).
-- **Linux 2.6.23 and later** use **CFS** (better interactive response, cleaner theory).
+- **Linux 2.6.23 through 6.5** used **CFS** (better interactive response, cleaner theory).
 
 **Core goal**: It divides CPU time completely fairly among runnable tasks, weighted by priority.
 
 **Scheduling classes** (Linux separates real-time and normal workloads):
 - **Real-time class**: `SCHED_FIFO` and `SCHED_RR`, with priorities 0-99 (always higher than any normal task).
-- **Normal class**: **CFS**, with priorities 100-139, controlled by the **nice** value (−20 to +19).
+- **Normal class**: **CFS** through Linux 6.5 and EEVDF from 6.6, with priorities 100-139, controlled by the **nice** value (−20 to +19).
+
+> **Note:** **From CFS to EEVDF.** Linux 6.6 (October 2023) replaced the CFS algorithm with **EEVDF (Earliest Eligible Virtual Deadline First)** [1]. CFS guessed which tasks needed more CPU attention with heuristics and tunable parameters, and EEVDF replaces them with two computed values [1]. The first is **lag**, the CPU time a task should have received by its weight minus the time it actually received. Only tasks whose lag is zero or more, which have received less than or exactly their share, are candidates to run [2]. The second is the **virtual deadline**, the time at which the task became a candidate plus its time slice, and the candidate with the earliest one runs [3]. A task with a shorter time slice thus runs sooner while its total CPU time stays the same, so a latency-sensitive task responds quickly without a larger share [2], [3]. In 6.6, fairness is still measured with the vruntime and nice weights of Section 6.3 [2], [3].
 
 ### 6.2 Linux Priority Ranges
 
@@ -1215,7 +1218,7 @@ The short jobs (P3, P5) finish entirely in Q0 with top priority and fast respons
 | Thread Scheduling | In PCS the library schedules within a process, in SCS the kernel schedules system-wide, and modern operating systems support only SCS. |
 | SMP | It uses per-processor queues with load balancing, while an asymmetric master processor becomes a bottleneck. |
 | Processor Affinity | Soft affinity only tries to keep a process on the same CPU while hard affinity pins it explicitly, and both conflict with load balancing. |
-| NUMA | Local and remote memory have different access costs, so processes are placed near their memory, and CFS uses a scheduling domain hierarchy. |
+| NUMA | Local and remote memory have different access costs, so processes are placed near their memory, and the Linux scheduler uses a scheduling domain hierarchy. |
 | Multicore / CMT | During memory stalls, SMT (Hyper-Threading) keeps cores busy with another hardware thread, and scheduling happens at two levels (OS and core hardware). |
 | HMP (big.LITTLE) | Cores share one ISA but differ in power and performance, with big cores taking interactive work and LITTLE cores taking background work. |
 | Real-Time | Soft real-time is best-effort while hard real-time requires meeting deadlines, and both need a preemptive kernel with bounded latency. |
@@ -1296,12 +1299,12 @@ The short jobs (P3, P5) finish entirely in Q0 with top priority and fast respons
 
    </details>
 
-8. **NUMA:** Explain NUMA and why NUMA-aware scheduling matters for performance. How does Linux CFS handle NUMA?
+8. **NUMA:** Explain NUMA and why NUMA-aware scheduling matters for performance. How does the Linux scheduler handle NUMA?
 
    <details>
    <summary>Answer</summary>
 
-   In NUMA (Non-Uniform Memory Access), each CPU socket has fast local memory and can also reach slower remote memory via an interconnect. NUMA-aware scheduling places a process near its allocated memory. Otherwise, memory-intensive workloads can slow down by 2×. Linux CFS uses a **scheduling domain hierarchy** (same L2, same L3, different NUMA node) to prefer cheap migrations, and it migrates across NUMA nodes only under extreme imbalance.
+   In NUMA (Non-Uniform Memory Access), each CPU socket has fast local memory and can also reach slower remote memory via an interconnect. NUMA-aware scheduling places a process near its allocated memory. Otherwise, memory-intensive workloads can slow down by 2×. The Linux scheduler uses a **scheduling domain hierarchy** (same L2, same L3, different NUMA node) to prefer cheap migrations, and it migrates across NUMA nodes only under extreme imbalance.
 
    </details>
 
@@ -1371,3 +1374,11 @@ The short jobs (P3, P5) finish entirely in Q0 with top priority and fast respons
     </details>
 
 ---
+
+<br>
+
+## References
+
+1. Linux Kernel Newbies, "Linux 6.6," Oct. 2023. https://kernelnewbies.org/Linux_6.6
+2. The Linux Kernel Developers, "EEVDF Scheduler," *The Linux Kernel Documentation*. https://docs.kernel.org/scheduler/sched-eevdf.html
+3. J. Corbet, "An EEVDF CPU scheduler for Linux," *LWN.net*, Mar. 2023. https://lwn.net/Articles/925371/

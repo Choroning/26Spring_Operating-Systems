@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Concepts_Lab.md) | [한국어](Concepts_Lab.ko.md)
 
-> **Last Updated:** 2026-11-18
+> **Last Updated:** 2026-12-16
 
 > **Learning Objectives:**
 > 1. Read `swtch.S` and explain which registers are saved/restored during a context switch
@@ -310,7 +310,7 @@ make clean && make CPUS=3 qemu
 
 With `CPUS=3`, multiple CPUs pick different processes simultaneously. The trace output will be interleaved, showing that different CPUs can run different processes at the same time.
 
-> **Note:** **CPU Scheduling.** The xv6 scheduler implements the simplest possible scheduling algorithm: a linear scan with no priority, no time quantum adjustment, and no per-process accounting. Real operating systems use more sophisticated algorithms (CFS in Linux, MLFQ in FreeBSD) to provide fairness and responsiveness, which Week 7 covers.
+> **Note:** **CPU Scheduling.** The xv6 scheduler implements the simplest possible scheduling algorithm: a linear scan with no priority, no time quantum adjustment, and no per-process accounting. Real operating systems use more sophisticated algorithms (CFS and its successor in Linux (Week 7, Section 6.1), MLFQ in FreeBSD) to provide fairness and responsiveness, which Week 7 covers.
 
 > **Key Point:** Round-robin fairness in xv6 comes from the combination of (1) a fixed timer interrupt interval and (2) a linear scan of the process table. Each `RUNNABLE` process is picked once per scheduling cycle and runs for at most one timer tick.
 
