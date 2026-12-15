@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **Last Updated:** 2026-11-18
+> **Last Updated:** 2026-12-16
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 4 (4.1-4.4)
 
@@ -70,6 +70,7 @@
   - [9.8 Lab Key Takeaways](#98-lab-key-takeaways)
 - [Summary](#summary)
 - [Self-Check Questions](#self-check-questions)
+- [References](#references)
 
 ---
 
@@ -469,6 +470,8 @@ The complexity arises from needing a user-level scheduler that coordinates with 
 
 Theoretically the most flexible, but in practice the one-to-one model dominates.
 
+> **Note:** **One-to-One Kernels and User-Level Scheduling in Runtimes.** The widely used general-purpose operating systems settled on one-to-one. NPTL, the Pthreads implementation in glibc since 2.3.2 for the Linux 2.6 kernel, maps each thread to one kernel scheduling entity [1], Windows treats each thread as the basic unit to which it allocates processor time [2], and macOS implements Pthreads on top of Mach kernel threads [3]. The many-to-many idea is used again one layer up, in language runtimes. The Go runtime multiplexes many goroutines onto a set of OS threads and, when one goroutine blocks in a system call, moves the others on the same thread to a different thread. It does so because a goroutine starts with a few kilobytes of stack, so hundreds of thousands fit in one address space [4]. The scheduler of JDK 21 (2023) likewise assigns virtual threads to OS threads in an M:N manner, and the operating system schedules those OS threads as usual [5].
+
 ### 5.4 Two-Level Model
 
 ![Figure 12. Two-level model](../../images/Week04_Figure-4-10.png)
@@ -497,8 +500,6 @@ In practice, the one-to-one model became standard due to implementation complexi
 Key points:
 - As processing cores increased, kernel thread count limits became less important
 - Most modern OSes adopt the **one-to-one** model
-
-> **Note:** Go's goroutines are an example of a modern many-to-many model. Thousands to millions of goroutines are mapped to a small number of OS threads for execution. Java also introduced Virtual Threads (Project Loom) starting from JDK 21, supporting a similar approach.
 
 ---
 
@@ -1325,3 +1326,13 @@ Execution: `./a.out 10` → "sum = 55"
    </details>
 
 ---
+
+<br>
+
+## References
+
+1. Linux man-pages project, "pthreads(7): POSIX threads," *Linux man-pages 6.20*, 2026. https://man7.org/linux/man-pages/man7/pthreads.7.html
+2. Microsoft, "Processes and Threads," *Microsoft Learn*. https://learn.microsoft.com/en-us/windows/win32/procthread/processes-and-threads
+3. Apple Inc., "Mach Overview," in *Kernel Programming Guide*, Aug. 2013. https://developer.apple.com/library/archive/documentation/Darwin/Conceptual/KernelProgramming/Mach/Mach.html
+4. The Go Authors, "Frequently Asked Questions (FAQ)," *The Go Programming Language*. https://go.dev/doc/faq
+5. R. Pressler and A. Bateman, "JEP 444: Virtual Threads," *OpenJDK*, 2023. https://openjdk.org/jeps/444

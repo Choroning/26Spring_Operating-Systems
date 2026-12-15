@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-27
+> **최종 수정일:** 2026-12-16
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 4 (4.1-4.4)
 
@@ -70,6 +70,7 @@
   - [9.8 실습 핵심 정리](#98-실습-핵심-정리)
 - [요약](#요약)
 - [점검 문제](#점검-문제)
+- [참고 문헌](#참고-문헌)
 
 ---
 
@@ -469,6 +470,8 @@ GPU 프로그래밍(CUDA, OpenCL)은 데이터 병렬성의 대표적 활용 사
 
 이론적으로 가장 유연하지만, 실제로는 일대일 모델이 지배적이다.
 
+> **참고:** **일대일 커널과 런타임의 사용자 수준 스케줄링.** 널리 쓰이는 범용 운영체제는 일대일로 자리 잡았다. glibc 2.3.2부터 들어 있고 Linux 2.6 커널의 기능을 쓰는 Pthreads 구현 NPTL은 스레드마다 커널 스케줄링 단위 하나를 대응시키고 [1], Windows는 스레드 하나하나를 프로세서 시간을 할당하는 기본 단위로 삼으며 [2], macOS는 Pthreads를 Mach 커널 스레드 위에 구현한다 [3]. 다대다의 발상은 한 층 위인 언어 런타임에서 다시 쓰인다. Go 런타임은 고루틴(goroutine) 여러 개를 OS 스레드 집합에 나누어 싣고, 한 고루틴이 시스템 콜에서 블록되면 같은 스레드에 있던 나머지를 다른 스레드로 옮긴다. 고루틴은 스택이 수 KB에서 시작하여 한 주소 공간에 수십만 개를 만들 수 있을 만큼 가볍기 때문에 이 방식을 쓴다 [4]. JDK 21(2023)의 가상 스레드(virtual thread)도 JDK의 스케줄러가 OS 스레드에 M:N으로 배정하며, 그 아래의 OS 스레드는 운영체제가 평소대로 스케줄링한다 [5].
+
 ### 5.4 두 수준 모델 (Two-Level)
 
 ![그림 12. 두 수준 모델](../../images/Week04_Figure-4-10.png)
@@ -497,8 +500,6 @@ GPU 프로그래밍(CUDA, OpenCL)은 데이터 병렬성의 대표적 활용 사
 핵심:
 - 프로세싱 코어가 늘어나면서 커널 스레드 수 제한이 덜 중요해졌다
 - 대부분의 현대 OS는 **일대일** 모델을 채택한다
-
-> **참고:** Go 언어의 고루틴(goroutine)은 현대적 다대다 모델의 예시이다. 수천~수백만 개의 고루틴이 소수의 OS 스레드에 매핑되어 실행된다. Java도 JDK 21부터 가상 스레드(Virtual Threads, Project Loom)를 도입하여 유사한 방식을 지원한다.
 
 ---
 
@@ -1325,3 +1326,13 @@ int main(int argc, char *argv[])
    </details>
 
 ---
+
+<br>
+
+## 참고 문헌
+
+1. Linux man-pages project, "pthreads(7): POSIX threads," *Linux man-pages 6.20*, 2026. https://man7.org/linux/man-pages/man7/pthreads.7.html
+2. Microsoft, "Processes and Threads," *Microsoft Learn*. https://learn.microsoft.com/en-us/windows/win32/procthread/processes-and-threads
+3. Apple Inc., "Mach Overview," in *Kernel Programming Guide*, Aug. 2013. https://developer.apple.com/library/archive/documentation/Darwin/Conceptual/KernelProgramming/Mach/Mach.html
+4. The Go Authors, "Frequently Asked Questions (FAQ)," *The Go Programming Language*. https://go.dev/doc/faq
+5. R. Pressler and A. Bateman, "JEP 444: Virtual Threads," *OpenJDK*, 2023. https://openjdk.org/jeps/444
