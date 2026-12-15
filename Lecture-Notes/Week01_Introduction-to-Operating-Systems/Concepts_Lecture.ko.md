@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-27
+> **최종 수정일:** 2026-12-16
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 1, 2
 
@@ -254,7 +254,7 @@ xv6 파일 시스템은 영속적 데이터를 다음과 같은 계층으로 구
 | 5 | **경로명(Pathnames)** | `namei()`: `/path/to/file` 해석 |
 | 4 | **디렉토리(Directories)** | `dirlookup()`, `dirlink()` |
 | 3 | **아이노드(Inodes)** | `ialloc()`, `readi()`, `writei()` |
-| 2 | **로깅(Logging)** | WAL(Write-Ahead Log)을 통한 충돌 안전성 |
+| 2 | **로깅(Logging)** | WAL(Write-Ahead Log)을 통한 크래시 안전성 |
 | 1 | **버퍼 캐시(Buffer Cache)** | `bread()`, `bwrite()`: 디스크 블록 캐싱 |
 | 0 | **디스크(Disk)** | 물리적 블록 장치 |
 
