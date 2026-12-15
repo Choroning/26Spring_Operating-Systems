@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **Last Updated:** 2026-11-18
+> **Last Updated:** 2026-12-16
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 11
 
@@ -75,6 +75,7 @@
 - [10. Lab: Disk-Scheduling Simulator](#10-lab-disk-scheduling-simulator)
 - [Summary](#summary)
 - [Self-Check Questions](#self-check-questions)
+- [References](#references)
 
 ---
 
@@ -301,7 +302,7 @@ SSDs have **no seek**, so the HDD scheduling algorithms of Section 4 are largely
 
 *Table 7. HDD and SSD performance by access type*
 
-- SSDs typically use a simple **FCFS** policy (the Linux NOOP scheduler).
+- SSDs typically use a simple **FCFS** policy (the NOOP scheduler of Linux before 5.0).
 - Adjacent requests are **merged** into larger, more efficient transfers.
 - Read service times are uniform, but **write service times are not**; they depend on garbage collection, current utilization, and wear-leveling state.
 - An HDD delivers tens to hundreds of IOPS; an SSD delivers **hundreds of thousands of IOPS**.
@@ -576,9 +577,11 @@ The totals for C-SCAN and C-LOOK include the return movement from the end to the
 - It suits CPU-bound systems and especially SSDs, where there is no seek to optimize.
 
 **CFQ (Completely Fair Queueing).**
-- It is the default for SATA HDDs in some distributions.
+- It was the default for SATA HDDs in some distributions before Linux 5.0.
 - It has three priority queues (Real-time > Best-effort > Idle).
 - It maintains per-process queues to exploit per-process locality of reference.
+
+> **Note:** **Schedulers of blk-mq.** The three schedulers above belonged to a single-queue block layer that guarded one request queue with one lock. That design suited HDDs, where requests are ordered by head position, but on SSDs, which have no moving parts and serve many requests in parallel, the bottleneck moved from the device to the queue and lock of the operating system [1]. The **multi-queue block layer (blk-mq)** was therefore built, with a software queue per CPU that feeds several hardware queues of the device, and Linux 5.0 (March 2019) removed all single-queue code [1], [2]. The schedulers selectable from 5.0 on are `mq-deadline`, `bfq`, `kyber`, and `none` [3]. `mq-deadline` adapts the Deadline scheduler to blk-mq [4]. BFQ (Budget Fair Queueing) shares I/O among processes in proportion to their weights [5]. Kyber throttles requests to meet target latencies for reads and synchronous writes [6]. `none` passes requests on without reordering them [1].
 
 ---
 
@@ -1294,7 +1297,7 @@ Expected totals: **FCFS 640, SCAN 236, C-SCAN 382, LOOK 208, C-LOOK 322**.
 | NVM / SSD | It builds the FTL, garbage collection, wear leveling, and TRIM on top of NAND Flash, and it is a fundamentally different storage device rather than just a fast HDD. |
 | NAND specifics | It reads and writes by page, erases by block, and cannot overwrite, and this property shapes the entire controller stack (FTL, GC, wear leveling). |
 | HDD scheduling | Among FCFS, SCAN, C-SCAN, LOOK, and C-LOOK, SCAN and LOOK turn random arm movement into one-way sweeps like an elevator, and the choice depends on whether uniform latency (C-variants) or minimum total movement matters more. |
-| Linux schedulers | The Deadline, NOOP, and CFQ schedulers are available. |
+| Linux schedulers | Before Linux 5.0, the Deadline, NOOP, and CFQ schedulers were available. |
 | Error handling | Parity, CRC, and ECC detect and correct errors; an error that ECC can fix is a soft error, and one it cannot fix is a hard error. |
 | Formatting | It proceeds in the order of low-level formatting, partitioning, and logical formatting. |
 | Boot block | The firmware runs the bootstrap code in the MBR or GPT, and that code loads the OS kernel. |
@@ -1419,3 +1422,16 @@ Expected totals: **FCFS 640, SCAN 236, C-SCAN 382, LOOK 208, C-LOOK 322**.
     **NAS** (e.g., NFS) is the natural fit: the 10 servers share files over the LAN, setup is simple, cost is low, and a standard `mount -t nfs` suffices. Performance is fine for web payloads but could become a bottleneck for batch jobs reading large files concurrently. **SAN** would give block-level access over dedicated FC or iSCSI links, but it is excessive and expensive for 10 servers; SAN shines with 100 or more servers that demand high IOPS (DB clusters, virtualization farms). **Cloud storage** (e.g., S3) fits when the application is already cloud-native or needs durability beyond a single data center. Its API-based access model requires changes to the application code (there is no mount), and its per-GB pricing grows with usage rather than being a single up-front purchase. For a startup of this size, NAS suits the frequently used workloads and cloud storage suits backups and large, rarely accessed assets. SAN remains excessive until traffic grows tenfold.
 
     </details>
+
+---
+
+<br>
+
+## References
+
+1. The Linux Kernel Developers, "Multi-Queue Block IO Queueing Mechanism (blk-mq)," *The Linux Kernel Documentation*. https://docs.kernel.org/block/blk-mq.html
+2. Linux Kernel Newbies, "Linux 5.0," Mar. 2019. https://kernelnewbies.org/Linux_5.0
+3. The Linux Kernel Developers, "Switching Scheduler," *The Linux Kernel Documentation*. https://docs.kernel.org/block/switching-sched.html
+4. J. Axboe, "block/mq-deadline.c," *Linux kernel source tree*. https://github.com/torvalds/linux/blob/master/block/mq-deadline.c
+5. The Linux Kernel Developers, "BFQ (Budget Fair Queueing)," *The Linux Kernel Documentation*. https://docs.kernel.org/block/bfq-iosched.html
+6. The Linux Kernel Developers, "Kyber I/O scheduler tunables," *The Linux Kernel Documentation*. https://docs.kernel.org/block/kyber-iosched.html

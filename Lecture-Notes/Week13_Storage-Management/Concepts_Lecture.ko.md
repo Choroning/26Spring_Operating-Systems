@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Concepts_Lecture.md) | [한국어](Concepts_Lecture.ko.md)
 
-> **최종 수정일:** 2026-11-27
+> **최종 수정일:** 2026-12-16
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 11
 
@@ -75,6 +75,7 @@
 - [10. 실습: 디스크 스케줄링 시뮬레이터](#10-실습-디스크-스케줄링-시뮬레이터)
 - [요약](#요약)
 - [점검 문제](#점검-문제)
+- [참고 문헌](#참고-문헌)
 
 ---
 
@@ -301,7 +302,7 @@ SSD에는 **탐색이 없다.** 따라서 4절의 HDD 스케줄링 알고리즘�
 
 *표 7. 접근 유형별 HDD와 SSD의 성능*
 
-- SSD는 보통 단순한 **FCFS** 정책을 쓴다(Linux NOOP 스케줄러).
+- SSD는 보통 단순한 **FCFS** 정책을 쓴다(Linux 5.0 이전의 NOOP 스케줄러).
 - 인접한 요청은 **병합**하여 더 크고 효율적인 전송으로 만든다.
 - 읽기 서비스 시간은 균일하지만 **쓰기 서비스 시간은 균일하지 않다.** GC, 현재 사용률, wear leveling 상태에 따라 달라진다.
 - HDD는 수십에서 수백 IOPS, SSD는 **수십만 IOPS**를 낸다.
@@ -576,9 +577,11 @@ C-SCAN과 C-LOOK의 총 이동에는 끝에서 처음으로 돌아가는 귀환 
 - CPU 중심 시스템과, 특히 최적화할 탐색이 없는 SSD에 알맞다.
 
 **CFQ(Completely Fair Queueing).**
-- 일부 배포판에서 SATA HDD의 기본 스케줄러이다.
+- Linux 5.0 이전에 일부 배포판에서 SATA HDD의 기본 스케줄러였다.
 - 세 우선순위 큐(Real-time > Best-effort > Idle)를 둔다.
 - 프로세스별 참조 지역성을 활용하기 위해 프로세스별 큐를 유지한다.
+
+> **참고:** **blk-mq의 스케줄러.** 위의 세 스케줄러는 요청 큐 하나를 락 하나로 지키는 단일 큐 블록 계층에 속했다. 이 구조는 헤드 위치에 맞춰 요청 순서를 정하는 HDD에는 맞았지만, 기계 부품이 없고 여러 요청을 병렬로 처리하는 SSD에서는 병목이 장치에서 운영체제의 큐와 락으로 옮겨 갔다 [1]. 그래서 CPU마다 소프트웨어 큐를 두고 요청을 장치의 하드웨어 큐 여러 개로 넘기는 **다중 큐 블록 계층(blk-mq)** 이 만들어졌고, Linux 5.0(2019년 3월)은 단일 큐 코드를 모두 지웠다 [1], [2]. 5.0부터 고를 수 있는 스케줄러는 `mq-deadline`, `bfq`, `kyber`, `none`이다 [3]. `mq-deadline`은 Deadline 스케줄러를 blk-mq에 맞게 옮긴 것이다 [4]. BFQ(Budget Fair Queueing)는 프로세스 사이에 I/O를 가중치에 비례하게 나눈다 [5]. Kyber는 읽기와 동기 쓰기의 목표 지연 시간을 맞추도록 요청을 조절한다 [6]. `none`은 요청의 순서를 바꾸지 않고 그대로 넘긴다 [1].
 
 ---
 
@@ -1294,7 +1297,7 @@ for name, fn in [
 | NVM / SSD | NAND 플래시 위에 FTL, garbage collection, wear leveling, TRIM을 쌓은 장치이며, 단순히 빠른 HDD가 아니라 근본적으로 다른 저장 장치이다. |
 | NAND 세부 | 페이지 단위로 읽고 쓰고 블록 단위로 소거하며 덮어쓰기가 불가능하고, 이 성질이 컨트롤러 스택(FTL, GC, wear leveling) 전체를 결정한다. |
 | HDD 스케줄링 | FCFS, SCAN, C-SCAN, LOOK, C-LOOK 중 SCAN과 LOOK은 엘리베이터처럼 무작위 암 이동을 한 방향 스윕으로 바꾸며, 균일한 지연(C 계열)과 최소 총 이동 중 무엇을 중시하는지에 따라 고른다. |
-| Linux 스케줄러 | Deadline, NOOP, CFQ 스케줄러가 있다. |
+| Linux 스케줄러 | Linux 5.0 이전에는 Deadline, NOOP, CFQ 스케줄러가 있었다. |
 | 오류 처리 | 패리티, CRC, ECC로 오류를 탐지하고 정정하며, ECC로 고칠 수 있으면 소프트 오류, 고칠 수 없으면 하드 오류이다. |
 | 포매팅 | 저수준 포매팅, 파티셔닝, 논리 포매팅 순서로 진행한다. |
 | 부트 블록 | 펌웨어가 MBR이나 GPT의 부트스트랩 코드를 실행하고, 그 코드가 OS 커널을 적재한다. |
@@ -1419,3 +1422,16 @@ for name, fn in [
     **NAS**(예: NFS)가 자연스러운 선택이다. 서버 10대가 LAN으로 파일을 공유하며, 설치가 단순하고 비용이 낮고 표준 `mount -t nfs`로 쓸 수 있다. 웹 페이로드에는 성능이 충분하지만, 큰 파일을 동시에 읽는 배치 작업에서는 병목이 될 수 있다. **SAN**은 전용 FC나 iSCSI 링크로 블록 수준 접근을 주지만 서버 10대에는 과하고 비싸다. SAN은 높은 IOPS가 필요한 100대 이상의 서버(DB 클러스터, 가상화 팜)에서 빛난다. **클라우드 스토리지**(예: S3)는 애플리케이션이 이미 클라우드 네이티브이거나 데이터 센터 하나를 넘어서는 내구성이 필요할 때 알맞다. API 기반 접근 모델이므로 앱 코드를 바꿔야 하고(마운트가 없다), GB당 가격이 한 번의 선불 구매가 아니라 사용량에 따라 늘어난다. 이 규모의 스타트업이라면 자주 쓰는 워크로드에는 NAS를, 백업과 크고 드물게 접근하는 자산에는 클라우드 스토리지를 쓰는 것이 알맞다. 트래픽이 10배로 늘기 전까지 SAN은 과하다.
 
     </details>
+
+---
+
+<br>
+
+## 참고 문헌
+
+1. The Linux Kernel Developers, "Multi-Queue Block IO Queueing Mechanism (blk-mq)," *The Linux Kernel Documentation*. https://docs.kernel.org/block/blk-mq.html
+2. Linux Kernel Newbies, "Linux 5.0," Mar. 2019. https://kernelnewbies.org/Linux_5.0
+3. The Linux Kernel Developers, "Switching Scheduler," *The Linux Kernel Documentation*. https://docs.kernel.org/block/switching-sched.html
+4. J. Axboe, "block/mq-deadline.c," *Linux kernel source tree*. https://github.com/torvalds/linux/blob/master/block/mq-deadline.c
+5. The Linux Kernel Developers, "BFQ (Budget Fair Queueing)," *The Linux Kernel Documentation*. https://docs.kernel.org/block/bfq-iosched.html
+6. The Linux Kernel Developers, "Kyber I/O scheduler tunables," *The Linux Kernel Documentation*. https://docs.kernel.org/block/kyber-iosched.html
