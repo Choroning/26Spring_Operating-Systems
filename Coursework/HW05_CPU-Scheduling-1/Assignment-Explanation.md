@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Assignment-Explanation.md) | [한국어](Assignment-Explanation.ko.md)
 
-> **Last Updated:** 2026-11-16
+> **Last Updated:** 2026-12-17
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 5 (5.1-5.3); xv6: a simple, Unix-like teaching operating system, Cox, Kaashoek, and Morris, Ch 7
 
@@ -33,8 +33,6 @@
   - [8.1 Starvation and the Convoy Effect](#81-starvation-and-the-convoy-effect)
   - [8.2 Three Processes of Different Priorities and Round Robin](#82-three-processes-of-different-priorities-and-round-robin)
   - [8.3 Approximating SJF with Priorities](#83-approximating-sjf-with-priorities)
-- [Summary](#summary)
-- [Self-Check Questions](#self-check-questions)
 
 ---
 
@@ -422,61 +420,3 @@ $$
 $$
 
 Measuring requires recording, at every context switch, how long the process ran before yielding or blocking; only CPU bursts count, not time spent waiting for I/O. The information needed is therefore a per-process burst history stored inside `struct proc` alongside the `priority` field. Pure SJF is brittle, though: it relies on the estimates tracking reality, and I/O-bound processes with very short bursts could monopolize the CPU. That is why real systems do not use SJF alone but combine an SJF-like bias with aging and multilevel feedback queues.
-
----
-
-<br>
-
-## Summary
-
-| Concept | Key Summary |
-|:-----|:-----|
-| Priority state | `allocproc()` initializes it to 10, `freeproc()` resets it to 0, and `kfork()` copies it to the child, while `sched_last` in `struct cpu` remembers the last dispatched index. |
-| System calls | The handlers read the arguments with `argint()` and delegate to `ksetpriority()` and `kgetpriority()` in `proc.c`, which search for the PID under each process's lock and return -1 on failure. |
-| Selection and locks | A single scan releases the previous candidate's lock and keeps the new candidate's lock whenever it meets a RUNNABLE entry of strictly lower priority, and switches with `swtch()` while holding the winner's lock. |
-| Round robin on ties | Rotating the start of the scan to `(sched_last + 1) % NPROC` changes which of the equal-priority candidates is visited first each time. |
-| Test results | All three tests pass, but with the distributed iteration count each child finishes within one quantum, so the order in Test 3 is the creation order; increasing the count tenfold makes the priority order appear. |
-| Starvation and aging | Strict priority can starve low-priority processes, which differs from the FCFS convoy effect in being caused by a property, and aging remedies it. |
-| Approximating SJF | The next burst is predicted by exponential averaging and mapped to a priority, which requires a history of CPU bursts measured at every context switch. |
-
----
-
-<br>
-
-## Self-Check Questions
-
-1. **Stuck ties:** If the scan always starts at `proc[0]` and compares with `p->priority < best->priority`, state what happens when three processes of priority 10 are at indices 3, 4, and 5.
-
-   <details>
-   <summary>Answer</summary>
-
-   The process at index 3 is visited first and becomes `best`, and 4 and 5 cannot replace it because their priority is not strictly lower. As long as that process is RUNNABLE, index 3 is selected every time, and 4 and 5 starve.
-
-   </details>
-
-2. **Start of the scan:** With `NPROC = 64` and `proc[63]` as the last dispatched process, write the first and last indices visited by the next scan.
-
-   <details>
-   <summary>Answer</summary>
-
-   Since `c->sched_last = 63`, the first index is `(63 + 1 + 0) % 64 = 0` and the last (i = 63) is `(63 + 1 + 63) % 64 = 63`. The process just run is visited last, so on a tie another process is picked first.
-
-   </details>
-
-3. **Exponential average:** With $\alpha = 0.5$ and an initial prediction $\tau_0 = 10$ ms, compute $\tau_2$ after actual bursts of 6 ms and 4 ms are measured.
-
-   <details>
-   <summary>Answer</summary>
-
-   $\tau_1 = 0.5 \times 6 + 0.5 \times 10 = 8$ ms, and $\tau_2 = 0.5 \times 4 + 0.5 \times 8 = 6$ ms.
-
-   </details>
-
-4. **Order in Test 3:** Explain why the scheduler cannot be called wrong even though the distributed Test 3 finishes in the order LOW, MED, HIGH on `CPUS=1`.
-
-   <details>
-   <summary>Answer</summary>
-
-   The 5 × 10⁶ iterations of each child are short enough to finish within one time quantum. The child that runs first therefore has no chance to be preempted by the timer interrupt before it changes its priority and finishes its work, and the scheduler gets to choose another child only after it has ended. Increasing the count to 5 × 10⁷ makes the scheduler choose again every quantum, and the HIGH, MED, LOW order appears, so the priority selection works correctly.
-
-   </details>

@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Code-Walkthrough.md) | [한국어](Code-Walkthrough.ko.md)
 
-> **Last Updated:** 2026-11-16
+> **Last Updated:** 2026-12-17
 
 > **Learning Objectives:**
 > 1. Describe the functions of `histogram.c` and distinguish the parts given in the starter code from the parts written for the assignment
@@ -22,8 +22,6 @@
 - [6. get_time and verify](#6-get_time-and-verify)
 - [7. main](#7-main)
 - [8. Tracing the Range Computation](#8-tracing-the-range-computation)
-- [Summary](#summary)
-- [Self-Check Questions](#self-check-questions)
 
 ---
 
@@ -314,51 +312,3 @@ Lines 156-173 print the 5 most frequent values. For each rank, the code finds th
 *Table 2. Ranges by data size and thread count*
 
 The default size of 10 million is divisible by 1, 2, 4, and 8, so every thread takes the same amount. If it is not divisible, the last thread takes up to `nthreads - 1` extra elements of remainder. If the data size is smaller than the number of threads, `chunk` becomes 0, so the last thread takes everything and the other threads receive empty ranges, but the result is still correct.
-
----
-
-<br>
-
-## Summary
-
-| Concept | Key Summary |
-|:-----|:-----|
-| Written parts | Only the three TODOs of the starter code were written: the body of `hist_worker()` and the create loop and join-and-merge loop of `histogram_parallel()`. |
-| Shared and private | `data` and `data_size` are globals that all threads only read, and each thread writes only to its own `args[i].local_hist`. |
-| hist_worker | It converts the argument to a structure pointer, clears the local histogram, counts the values in `[start, end)`, and leaves the result in the structure. |
-| histogram_parallel | It creates threads over ranges split by `chunk`, joins them in turn while adding bin by bin, and returns the elapsed time measured with the monotonic clock. |
-| main | It generates data with a fixed seed, compares the times of the sequential version and 1, 2, 4, and 8 threads, and prints the verification and the top 5. |
-| Warnings | The two `-Wall` warnings (`user_threads`, `skip`) come from unused variables in the starter code. |
-
----
-
-<br>
-
-## Self-Check Questions
-
-1. **The second argument:** State which thread counts are tested when `./histogram 20000000 8` is run.
-
-   <details>
-   <summary>Answer</summary>
-
-   The data size becomes 20 million, but `user_threads`, which reads the second argument, is never used, so the thread counts tested are still 1, 2, 4, and 8.
-
-   </details>
-
-2. **Where memset goes:** State what goes wrong if the `memset()` in `hist_worker()` is removed.
-
-   <details>
-   <summary>Answer</summary>
-
-   `args` is a local array of the function, so `local_hist` contains uninitialized values. Adding counts on top of them gives wrong results, and `verify()` may fail. Moreover, since `histogram_parallel()` is called several times, values left at the same stack location by an earlier call could also be mixed in.
-
-   </details>
-
-3. **Top 5 and verification:** Explain why the top-5 code changing bins of `hist_seq` to -1 does not affect the verification result.
-
-   <details>
-   <summary>Answer</summary>
-
-   Verification is already complete by line 154, and the top-5 code runs after it. Changing `hist_seq` only marks entries for printing, and the array is not used for verification afterward.
-
-   </details>

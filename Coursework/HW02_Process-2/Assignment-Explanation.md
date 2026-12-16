@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Assignment-Explanation.md) | [한국어](Assignment-Explanation.ko.md)
 
-> **Last Updated:** 2026-11-16
+> **Last Updated:** 2026-12-17
 >
 > xv6: a simple, Unix-like teaching operating system, Cox, Kaashoek, and Morris, Ch 2, 4
 
@@ -33,8 +33,6 @@
   - [5.1 The Structure and Helper Functions](#51-the-structure-and-helper-functions)
   - [5.2 The Handler and the Kernel-User Boundary](#52-the-handler-and-the-kernel-user-boundary)
 - [6. Build and Test](#6-build-and-test)
-- [Summary](#summary)
-- [Self-Check Questions](#self-check-questions)
 
 ---
 
@@ -432,61 +430,3 @@ The 4 distributed tests and Test 5, which is also in the test program, all print
 Two features of the output come from the test program. In Test 3, when `printf("my pid is %d\n", pid)` is called with `write` enabled, the user-level `printf()` of xv6 calls `write()` once per character, so the 12 characters of `my pid is 3` and the newline appear one at a time between trace lines. Test 5 does not check the return value of `fork()`, so the child also runs the rest of `main()`, and the last two lines are printed once by the child and once by the parent.
 
 The distributed test checks only `trace`; no program that checks `sysinfo` was distributed.
-
----
-
-<br>
-
-## Summary
-
-| Concept | Key Summary |
-|:-----|:-----|
-| System call path | When the user stub puts the number in a7 and raises a trap with `ecall`, the handler in the dispatch table runs via `usertrap()` and `syscall()`, and the return value goes back in a0. |
-| Registration steps | A new system call needs its number in `syscall.h`, a stub in `usys.pl`, a declaration in `user.h`, a prototype and table entry in `syscall.c`, and a handler in `sysproc.c`. |
-| Bitmask | The system call number `n` is used as a bit position, and `trace_mask & (1 << n)` tests whether it is traced. |
-| Trace output | It prints the value of a0 cast to `(int)` after the handler returns, so `exit`, which does not return, and the child side of `fork` produce no output. |
-| Inheritance and reset | `kfork()` copies the mask to the child and `freeproc()` resets it to 0, so the child keeps tracing and a reused slot starts clean. |
-| sysinfo | It counts the free list and `proc[]` while holding locks to fill the structure, and `copyout()` copies it to the user buffer while translating the address through the user page table. |
-| Test results | On the patched xv6, all tests of `trace_test` pass, and the child's trace line confirms that the mask is inherited. |
-
----
-
-<br>
-
-## Self-Check Questions
-
-1. **Computing a mask:** Write in hexadecimal the mask to pass to `trace()` to trace both `read` (number 5) and `write` (number 16).
-
-   <details>
-   <summary>Answer</summary>
-
-   `(1 << 5) | (1 << 16)` = 0x20 | 0x10000 = 0x10020.
-
-   </details>
-
-2. **Where to trace:** State what goes wrong if the trace check is placed before the handler is called.
-
-   <details>
-   <summary>Answer</summary>
-
-   The output format must include the return value, which does not yet exist before the handler is called. At that point `p->trapframe->a0` holds the first argument passed by the user, so the printed value would be the argument rather than the return value.
-
-   </details>
-
-3. **Reset in freeproc:** State what can happen if `p->trace_mask = 0;` is left out of `freeproc()`.
-
-   <details>
-   <summary>Answer</summary>
-
-   When a process with tracing enabled ends and its slot returns to `UNUSED`, the mask remains. Because `allocproc()` does not initialize this field, the next process to receive that slot can print trace lines with the previous process's mask even though it never called `trace()`.
-
-   </details>
-
-4. **Why copyout is needed:** Explain why `sys_sysinfo()` must not copy with `*(struct sysinfo *)addr = info;` instead of `copyout()`.
-
-   <details>
-   <summary>Answer</summary>
-
-   `addr` is a virtual address of the user process, and the kernel runs on the kernel page table, so dereferencing this address would point somewhere other than the user's buffer or cause a kernel panic for lack of a mapping. `copyout()` translates the address to a physical address through that process's user page table and returns -1 if the mapping is not valid, safely rejecting a bad pointer.
-
-   </details>

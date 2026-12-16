@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Assignment-Explanation.md) | [한국어](Assignment-Explanation.ko.md)
 
-> **Last Updated:** 2026-11-18
+> **Last Updated:** 2026-12-17
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 3 (3.1-3.3); xv6: a simple, Unix-like teaching operating system, Cox, Kaashoek, and Morris, Ch 1
 
@@ -56,8 +56,6 @@
   - [7.2 fd Management Rules](#72-fd-management-rules)
   - [7.3 Connecting This Assignment to Lecture Content](#73-connecting-this-assignment-to-lecture-content)
   - [7.4 Key Points by System Call](#74-key-points-by-system-call)
-- [Summary](#summary)
-- [Self-Check Questions](#self-check-questions)
 
 ---
 
@@ -894,64 +892,3 @@ Child 2(cmd2):   ✓      ✕     ← close fd[1], connect fd[0] to stdin then c
 - The shell implements `>`, `<`, and `|` by using dup2() to connect standard input or output to another fd (for `|`, an fd created by pipe()).
 
 > **Key Point:** For the above 5 system calls, correct behavior depends on both their operating principles and the order in which they are called in code (pipe before fork, dup2 after fork, redirection set up before exec, etc.).
-
----
-
-<br>
-
-## Summary
-
-| Concept | Key Summary |
-|:--------|:-----------|
-| pingpong.c | It combines two `pipe()`s (bidirectional), `fork()`, `read()`/`write()`, and `wait()` to synchronize processes and measure RTT through pipes. |
-| fd management | Unused fds must always be closed, the original fd is closed after dup2(), and unnecessary fds are cleaned up in all processes after fork(). |
-| execute_command() | `fork()` + `exec()` + `wait()` is the shell's basic operating principle, and `open()` + `dup2()` + `close()` implements I/O redirection. |
-| execute_pipe() | `pipe()` + `fork()×2` + `dup2()` builds a shell pipeline, and unnecessary fds are closed in all 3 processes including the parent. |
-| Why execvp() | `v` (array arguments) and `p` (PATH search) let it use struct command's argv directly while searching PATH automatically. |
-| Pipe + redirection combo | cmd1's stdout is connected through the pipe to cmd2's stdin, and cmd2 can additionally have output redirection. |
-| System call combination patterns | The main patterns are fork+wait, fork+exec+wait, pipe+fork+read/write, pipe+fork×2+dup2+exec, and open+dup2+close. |
-| Key system call behaviors | The essentials are distinguishing fork return values, exec not returning on success, a zombie on a missing wait, the unidirectional pipe principle, and how dup2 works. |
-| Lecture connections | It applies process creation, termination, zombies, and context switches from the Week 2 lecture (Ch 3.1-3.3) and pipe, dup2, and fd management from the Week 2 lab (Labs 3-4). |
-| Automated tests | The distributed test scripts check 10 items for pingpong and 14 items for minishell, and the solution passes all of them. |
-
----
-
-<br>
-
-## Self-Check Questions
-
-1. **Number of pipes and fds to close:** Explain why pingpong needs two pipes, and name the two fds the child process must close right after `fork()`.
-
-   <details>
-   <summary>Answer</summary>
-
-   A pipe is a unidirectional channel written at one end and read at the other, so `parent_to_child` (parent to child) and `child_to_parent` (child to parent) are each needed. The child reads from `parent_to_child[0]` and writes to `child_to_parent[1]`, so it closes `parent_to_child[1]`, which it does not write, and `child_to_parent[0]`, which it does not read.
-
-   </details>
-
-2. **If the parent does not close the write end:** Explain what happens if the parent omits `close(fd[1])` in `execute_pipe()` while running `ls | wc -l`.
-
-   <details>
-   <summary>Answer</summary>
-
-   `wc` reads from stdin until it receives EOF, and EOF is not delivered while any write end of the pipe remains open. Even after `ls` finishes and child 1's write end is closed, the parent keeps `fd[1]` open, so `wc`'s `read()` blocks forever. The parent waits for `wc` to terminate in `waitpid(pid2, &status, 0)`, so the parent and `wc` wait for each other and the shell hangs.
-
-   </details>
-
-3. **Non-existent command:** When the non-existent command `foo` is entered in minishell, state what the child process and the parent's `execute_command()` each do and what value `execute_command()` returns.
-
-   <details>
-   <summary>Answer</summary>
-
-   In the child, `execvp("foo", ...)` fails and returns, so the next line `perror("minishell")` prints an error message such as `minishell: No such file or directory`, and the child terminates with `exit(127)`. The parent's `execute_command()` reaps the child with `waitpid()`; since the child terminated normally via `exit()`, `WIFEXITED(status)` is true, and it returns `WEXITSTATUS(status)`, which is 127.
-
-   </details>
-
-4. **Order of redirection setup:** Explain why the child must call `open()`, `dup2()`, `close()`, and `execvp()` in this order when running `sort < data.txt`.
-
-   <details>
-   <summary>Answer</summary>
-
-   `open()` must first open `data.txt` to obtain an fd to duplicate. `dup2(fd, STDIN_FILENO)` makes fd 0 point to that file, and this setting persists across `exec()`. Then `close(fd)` closes the original fd, because fd 0 already points to the same file and the original fd is no longer needed. On success, `execvp()` replaces the process image and does not return, so redirection must be completed before `execvp()`. As a result, `sort` reads from stdin as usual without knowing about the redirection, but actually reads the contents of `data.txt`.
-
-   </details>

@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Code-Walkthrough.md) | [한국어](Code-Walkthrough.ko.md)
 
-> **Last Updated:** 2026-11-16
+> **Last Updated:** 2026-12-17
 
 > **Learning Objectives:**
 > 1. Read the files, change locations, added lines, and unchanged lines in a patch in unified diff format
@@ -22,8 +22,6 @@
 - [6. kernel/syscall.c and kernel/syscall.h](#6-kernelsyscallc-and-kernelsyscallh)
 - [7. kernel/sysinfo.h and kernel/sysproc.c](#7-kernelsysinfoh-and-kernelsysprocc)
 - [8. User-Side Files](#8-user-side-files)
-- [Summary](#summary)
-- [Self-Check Questions](#self-check-questions)
 
 ---
 
@@ -420,51 +418,3 @@ index c5d4c3a..08df9f2 100755
 ```
 
 Line 435 of `user/user.h` is the prototype of `trace()`. `struct sysinfo;` on line 436 is a forward declaration that announces only the name of the structure without its contents, allowing the prototype on line 437 to take a pointer to that structure. A user program must include `kernel/sysinfo.h` separately to access the fields. Lines 449-450 of `user/usys.pl` generate the stubs for `trace` and `sysinfo` in `usys.S` at build time. Each stub puts the number in a7, as in `li a7, SYS_trace`, and executes `ecall` and `ret`.
-
----
-
-<br>
-
-## Summary
-
-| Concept | Key Summary |
-|:-----|:-----|
-| Patch format | `diff --git` marks a file and the `@@` header a change location; `+` lines are added lines and lines starting with a space are context. |
-| Relation to the distributed patch | The number, stub, declaration, field, and the prototype and table entry of `trace` were given; the body of `sys_trace()`, the name array, the trace output, the inheritance, and the reset were written; and all changes for `sysinfo` were added. |
-| Tracing in syscall() | Right after storing the handler's return value in a0, it tests `trace_mask & (1 << num)` and prints the handout's format using the name array and an `(int)` cast. |
-| Helper functions | `freemem_count()` counts the free list while holding `kmem.lock`, and `proc_count()` counts processes that are not `UNUSED` while taking each slot's lock. |
-| sys_sysinfo | It fills a structure on the kernel stack and copies 16 bytes through the user page table with `copyout()`, returning -1 on failure. |
-| User side | The entries in `usys.pl` generate stubs that put the number in a7 and execute `ecall`, and a forward declaration in `user.h` lets `sysinfo()` take a structure pointer. |
-
----
-
-<br>
-
-## Self-Check Questions
-
-1. **Hunk header:** In `@@ -282,6 +283,9 @@ kfork(void)`, state what each pair of numbers means and why the new file has 3 more lines.
-
-   <details>
-   <summary>Answer</summary>
-
-   `-282,6` means 6 lines starting at line 282 of the original file, and `+283,9` means 9 lines starting at line 283 of the new file. The starting line moved by 1 because one line was added earlier, in `freeproc()`. This hunk adds 3 lines, a comment, an assignment, and a blank line, so 6 lines become 9.
-
-   </details>
-
-2. **Indices of the name array:** State what goes wrong if `syscall_names[]` simply lists the strings without designated indices such as `[SYS_fork] "fork"`.
-
-   <details>
-   <summary>Answer</summary>
-
-   Without designated indices, the first string goes into slot 0, so the names are off by one from the system call numbers, which start at 1. For example, `syscall_names[SYS_fork]`, slot 1, would be the second string, `"exit"`. With designated indices, the number-to-name mapping is fixed regardless of the listing order.
-
-   </details>
-
-3. **Header order:** State what happens if `#include "sysinfo.h"` is placed before `#include "types.h"` in `sysproc.c`.
-
-   <details>
-   <summary>Answer</summary>
-
-   The field type `uint64` in `sysinfo.h` is defined by `types.h`, so including it before that header leaves the compiler unaware of `uint64` and causes a compilation error. The patch avoids this by including it after all the existing headers.
-
-   </details>

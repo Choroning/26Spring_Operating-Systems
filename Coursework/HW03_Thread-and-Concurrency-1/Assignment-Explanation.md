@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Assignment-Explanation.md) | [한국어](Assignment-Explanation.ko.md)
 
-> **Last Updated:** 2026-11-16
+> **Last Updated:** 2026-12-17
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 4 (4.1-4.4)
 
@@ -31,8 +31,6 @@
   - [5.2 Speedup and Amdahl's Law](#52-speedup-and-amdahls-law)
   - [5.3 Overhead of Thread Creation and Join](#53-overhead-of-thread-creation-and-join)
   - [5.4 Comparison with Lab 2](#54-comparison-with-lab-2)
-- [Summary](#summary)
-- [Self-Check Questions](#self-check-questions)
 
 ---
 
@@ -235,61 +233,3 @@ Question 4 asks what is similar and what is different between this pattern and L
 **Similarities.** Both assignments use the same data-parallel pattern from Section 4.2 of the textbook: the main thread splits the input into equal chunks, worker threads created by the create loop each compute a partial result independently, and the results are merged after the join loop. Both avoid synchronization with per-thread storage, `partial_sum[id]` in Lab 2 and `local_hist[NUM_BINS]` here, and both are embarrassingly parallel problems with no communication between threads during the computation.
 
 **Differences.** The shape of each thread's result differs. In Lab 2, each thread produces a single scalar (a partial sum), so the merge is just adding N numbers. In the histogram, each thread produces an array of 100 elements, so the merge iterates over all bins per thread. Still, the number of bins (100) is very small compared with the data size (10 million), so the merge cost is negligible. In addition, the array sum accesses memory sequentially with one addition per element, while the histogram performs writes whose location depends on the value, as in `local_hist[data[i]]++`, which can cause more cache misses. Even so, the embarrassingly parallel structure gives strong scaling in both cases.
-
----
-
-<br>
-
-## Summary
-
-| Concept | Key Summary |
-|:-----|:-----|
-| Data partitioning | The data is split with `chunk = data_size / nthreads`, the last thread absorbs the remainder, and each thread receives a different element of `args` as its argument. |
-| Local histograms | Each thread writes only to its own `local_hist`, so the counting phase needs no synchronization, whereas incrementing a shared array directly loses increments through read-modify-write races. |
-| Join and merge | After `pthread_join()`, the thread's 100 bins are added to the result, and the merge cost is negligible relative to the data size. |
-| Results | With 10 million elements, the speedups with 1, 2, 4, and 8 threads are 1.60x, 2.05x, 2.57x, and 3.91x, and the above-1.0x value with one thread is interpreted as a cache-warming effect. |
-| Amdahl's Law | The 3.91x with 8 threads gives a serial fraction $f \approx 0.15$, an effective value that includes every cost that does not scale. |
-| Fixed overhead | Creating and joining 8 threads costs about 100 μs, so the parallel version is slower than the sequential one for data of 100,000 elements or fewer. |
-| Comparison with Lab 2 | It uses the same data-parallel pattern and per-thread storage, but the result is an array rather than a scalar and the writes are scattered by value. |
-
----
-
-<br>
-
-## Self-Check Questions
-
-1. **Handling the remainder:** Write the range each thread takes when `data_size = 10` and `nthreads = 4`.
-
-   <details>
-   <summary>Answer</summary>
-
-   Since `chunk = 10 / 4 = 2`, threads 0, 1, and 2 take `[0, 2)`, `[2, 4)`, and `[4, 6)`, and the last thread, 3, sets its end to `data_size` and takes the 4 elements of `[6, 10)`.
-
-   </details>
-
-2. **A lost increment:** Write an execution order in which two threads each increment the same bin of a shared array once with `hist[b]++`, yet the result grows by only 1.
-
-   <details>
-   <summary>Answer</summary>
-
-   With `hist[b]` at 5, thread A reads 5, and before A writes, thread B also reads 5. A writes 6, and B also writes 6. There were two increments, but the result is 6 rather than 7.
-
-   </details>
-
-3. **Amdahl's bound:** With a serial fraction of 0.15, compute the upper bound on speedup even with infinitely many threads.
-
-   <details>
-   <summary>Answer</summary>
-
-   As $N \to \infty$, $(1 - f)/N \to 0$, so $S \to 1/f = 1/0.15 \approx 6.67$.
-
-   </details>
-
-4. **Passing arguments:** State what goes wrong if, instead of `&args[i]`, the creation loop passed `&a`, the address of a single variable `struct hist_arg a` declared outside the loop, every time.
-
-   <details>
-   <summary>Answer</summary>
-
-   All threads would point to the same structure, so the next iteration could overwrite `start` and `end` before an earlier thread reads them, and all threads would write to the same `local_hist`, reintroducing the race condition. No separate per-thread results would remain for the merge either.
-
-   </details>

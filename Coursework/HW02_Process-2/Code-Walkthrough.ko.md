@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Code-Walkthrough.md) | [한국어](Code-Walkthrough.ko.md)
 
-> **최종 수정일:** 2026-11-16
+> **최종 수정일:** 2026-12-17
 
 > **학습 목표:**
 > 1. 통합 diff 형식의 패치에서 파일, 변경 위치, 더한 줄과 바꾸지 않은 줄을 읽을 수 있다
@@ -22,8 +22,6 @@
 - [6. kernel/syscall.c와 kernel/syscall.h](#6-kernelsyscallc와-kernelsyscallh)
 - [7. kernel/sysinfo.h와 kernel/sysproc.c](#7-kernelsysinfoh와-kernelsysprocc)
 - [8. 사용자 쪽 파일](#8-사용자-쪽-파일)
-- [요약](#요약)
-- [점검 문제](#점검-문제)
 
 ---
 
@@ -420,51 +418,3 @@ index c5d4c3a..08df9f2 100755
 ```
 
 `user/user.h`의 435번 줄은 `trace()`의 원형이다. 436번 줄의 `struct sysinfo;`는 구조체의 내용 없이 이름만 알리는 전방 선언으로, 437번 줄의 원형이 그 구조체에 대한 포인터를 받을 수 있게 한다. 사용자 프로그램이 필드에 접근하려면 `kernel/sysinfo.h`를 따로 포함해야 한다. `user/usys.pl`의 449\~450번 줄은 빌드 때 `usys.S`에 `trace`와 `sysinfo`의 스텁을 만든다. 각 스텁은 `li a7, SYS_trace`처럼 번호를 a7에 넣고 `ecall`과 `ret`을 실행한다.
-
----
-
-<br>
-
-## 요약
-
-| 개념 | 핵심 요약 |
-|:-----|:-----|
-| 패치 형식 | `diff --git`이 파일을, `@@` 머리가 변경 위치를 나타내고, `+` 줄은 더한 줄, 공백으로 시작하는 줄은 문맥이다. |
-| 배포된 패치와의 관계 | 번호, 스텁, 선언, 필드, `trace`의 원형과 테이블 항목은 주어졌고, `sys_trace()` 본문, 이름 배열, 추적 출력, 상속, 초기화를 작성했으며, `sysinfo` 관련 변경은 모두 더했다. |
-| syscall()의 추적 | 처리 함수의 반환값을 a0에 저장한 직후 `trace_mask & (1 << num)`을 검사하고, 이름 배열과 `(int)` 캐스트로 안내문의 형식을 출력한다. |
-| 보조 함수 | `freemem_count()`는 `kmem.lock`을 잡은 채 free list를 세고, `proc_count()`는 슬롯마다 락을 잡고 `UNUSED`가 아닌 프로세스를 센다. |
-| sys_sysinfo | 커널 스택의 구조체를 채워 `copyout()`으로 사용자 페이지 테이블을 거쳐 16바이트를 복사하고, 실패하면 -1을 반환한다. |
-| 사용자 쪽 | `usys.pl`의 항목이 a7에 번호를 넣고 `ecall`하는 스텁을 만들고, `user.h`의 전방 선언으로 `sysinfo()`가 구조체 포인터를 받는다. |
-
----
-
-<br>
-
-## 점검 문제
-
-1. **hunk 머리:** `@@ -282,6 +283,9 @@ kfork(void)`에서 두 쌍의 숫자가 각각 무엇을 뜻하며, 새 파일의 줄 수가 3 늘어난 이유를 쓰라.
-
-   <details>
-   <summary>정답</summary>
-
-   `-282,6`은 원래 파일의 282번 줄부터 6줄, `+283,9`는 새 파일의 283번 줄부터 9줄을 뜻한다. 시작 줄이 1 늘어난 것은 앞쪽 `freeproc()`에서 한 줄을 더했기 때문이다. 이 변경 단위는 주석, 대입문, 빈 줄의 3줄을 더하므로 6줄이 9줄이 된다.
-
-   </details>
-
-2. **이름 배열의 첨자:** `syscall_names[]`를 `[SYS_fork] "fork"`처럼 첨자를 지정하지 않고 문자열만 나열하면 어떤 문제가 생기는지 쓰라.
-
-   <details>
-   <summary>정답</summary>
-
-   첨자를 지정하지 않으면 첫 문자열이 0번 칸에 들어가므로, 1번부터 시작하는 시스템 콜 번호와 이름이 하나씩 어긋난다. 예를 들어 `syscall_names[SYS_fork]`, 곧 1번 칸은 두 번째 문자열인 `"exit"`가 된다. 첨자를 지정하면 번호와 이름의 대응이 나열 순서와 상관없이 정해진다.
-
-   </details>
-
-3. **헤더 순서:** `sysproc.c`에서 `#include "sysinfo.h"`를 `#include "types.h"`보다 앞에 두면 어떻게 되는지 쓰라.
-
-   <details>
-   <summary>정답</summary>
-
-   `sysinfo.h`의 필드 형 `uint64`는 `types.h`가 정의하므로, 그보다 앞에서 포함하면 컴파일러가 `uint64`를 알지 못해 컴파일 오류가 난다. 패치는 기존 헤더들의 맨 뒤에 포함하여 이 문제를 피한다.
-
-   </details>

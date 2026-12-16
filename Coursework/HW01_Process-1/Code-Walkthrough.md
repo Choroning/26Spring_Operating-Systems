@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Code-Walkthrough.md) | [한국어](Code-Walkthrough.ko.md)
 
-> **Last Updated:** 2026-11-18
+> **Last Updated:** 2026-12-17
 
 > **Learning Objectives:**
 > 1. Describe the functions of `pingpong.c` and `minishell.c` and distinguish the parts given in the starter code from the parts written for the assignment
@@ -32,8 +32,6 @@
 - [4. Execution Traces](#4-execution-traces)
   - [4.1 Pipe fds of pingpong](#41-pipe-fds-of-pingpong)
   - [4.2 Pipe and Output Redirection in minishell](#42-pipe-and-output-redirection-in-minishell)
-- [Summary](#summary)
-- [Self-Check Questions](#self-check-questions)
 
 ---
 
@@ -592,62 +590,3 @@ This follows how the input `echo hello | cat > /tmp/pipe_test.txt` is processed.
 6. The parent closes fds 3 and 4. Since child 1 is the only process with the write end, `cat`'s `read()` receives EOF when `echo` ends, and `cat` ends too. The parent reaps both children and returns `cat`'s exit code 0.
 
 As a result, `/tmp/pipe_test.txt` contains the single line `hello`. This is the behavior checked by the manual test in the assignment handout and by the pipe-with-output-redirection item of the automated test.
-
----
-
-<br>
-
-## Summary
-
-| Concept | Key Summary |
-|:-----|:-----|
-| File layout | Both files translate the starter code's comments into English and fill in only the TODOs; for pingpong, TODOs 1-9 in `main()` were written, and for minishell, TODOs 1-7 in `execute_command()` and `execute_pipe()`. |
-| get_time_us | It combines the seconds and microseconds of `gettimeofday()` into a single `long` microsecond value. |
-| fds of pingpong | Of the four pipe fds created before `fork()`, each process closes two, leaving one writer and one reader per pipe. |
-| Output order | The child flushes its stdio buffer at `exit(0)` and the parent at `return 0` after `wait()`, so the ping line is written first even when redirected. |
-| parse_command | Of the tokens split at spaces and tabs by `strtok()`, it stores the token after `<` or `>` as a file name and the rest as a `NULL`-terminated `argv`. |
-| execute_command | The child sets up redirection with `open()`, `dup2()`, and `close()` and then calls `execvp()`, ending with 127 on failure, while the parent obtains the exit code with `waitpid()`. |
-| execute_pipe | Two children inherit one pipe and connect it to fd 1 or fd 0, and the reader receives EOF only after the parent closes both ends. |
-| main | It sends out the prompt with `fflush()`, ends on EOF and `exit`, and splits the line only at the first `|`. |
-
----
-
-<br>
-
-## Self-Check Questions
-
-1. **Output order:** When the output of pingpong is redirected to a file, as in the automated test, the output of `printf()` accumulates in a buffer. Explain why the `received ping` line is still written before the `received pong` line.
-
-   <details>
-   <summary>Answer</summary>
-
-   The child's buffer is flushed when `exit(0)` is called. The parent's buffer is flushed when `main()` ends with `return 0`, and the `wait(NULL)` before it returns only after the child has terminated. The parent therefore flushes after the child has flushed, so the `received ping` line is written first. Since the two processes share the same open file copied by `fork()`, the file position also continues from one write to the next.
-
-   </details>
-
-2. **Recognizing exit:** State what happens when `  exit  ` and `exit now` are each entered into minishell.
-
-   <details>
-   <summary>Answer</summary>
-
-   For `  exit  `, `trim()` removes the leading and trailing spaces to leave `exit`, so `strcmp()` matches and the loop ends. `exit now` does not match `exit`, so it is parsed as an ordinary command; in the child of `execute_command()`, `execvp("exit", ...)` fails, prints `minishell: No such file or directory`, and ends with exit code 127. The shell keeps running.
-
-   </details>
-
-3. **A second pipe:** Write the `argv` of `cmd2` when `ls | grep c | wc -l` is entered.
-
-   <details>
-   <summary>Answer</summary>
-
-   Since `strchr()` finds only the first `|`, the right part is ` grep c | wc -l`. `parse_command()` splits only at whitespace and gives `|` no special treatment, so `argv = {"grep", "c", "|", "wc", "-l", NULL}`. The second `|`, `wc`, and `-l` are passed to `grep` as arguments.
-
-   </details>
-
-4. **fd numbers:** In the trace of Section 4.2, state which fd number child 2 gets when it calls `open()` on the output file, and why.
-
-   <details>
-   <summary>Answer</summary>
-
-   It gets 3. Before `open()`, child 2 closes fd 4, turns fd 0 into the read end of the pipe with `dup2(3, 0)`, and closes fd 3. At that point only fds 0, 1, and 2 are open, and `open()` returns the lowest free number, which is 3.
-
-   </details>

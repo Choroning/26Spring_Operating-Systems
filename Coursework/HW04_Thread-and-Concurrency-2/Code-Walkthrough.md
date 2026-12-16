@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Code-Walkthrough.md) | [한국어](Code-Walkthrough.ko.md)
 
-> **Last Updated:** 2026-11-16
+> **Last Updated:** 2026-12-17
 
 > **Learning Objectives:**
 > 1. Describe the functions of `mergesort.c` and `matmul.c` and distinguish the parts given in the starter code from the parts written for the assignment
@@ -28,8 +28,6 @@
   - [3.3 The Three Multiplication Functions](#33-the-three-multiplication-functions)
   - [3.4 verify and main](#34-verify-and-main)
 - [4. Tracing merge](#4-tracing-merge)
-- [Summary](#summary)
-- [Self-Check Questions](#self-check-questions)
 
 ---
 
@@ -450,51 +448,3 @@ Consider the step just before the last one in the handout's example, merging `[3
 *Table 2. Merging [3, 8] and [1, 5] with merge*
 
 Because comparisons are made in `temp` while results are written to `array`, the result is not corrupted even when an overwritten element (such as `array[2]` after step 1) is still pending comparison.
-
----
-
-<br>
-
-## Summary
-
-| Concept | Key Summary |
-|:-----|:-----|
-| Written parts | Only the body of `merge_sort_parallel()` (lines 86-107) and the bodies of the two OpenMP matrix multiplication functions were written; the rest is the same as the starter code. |
-| merge | It copies the range to `temp` and writes to `array` while comparing the front elements of the two parts, and the `<=` comparison makes the sort stable. |
-| Correctness of the parallel sort | The threads write only non-overlapping ranges, the merge happens after the join, and `left_arg` lives until the join. |
-| Verification | Merge sort compares with the sequential result using `memcmp()`, and matrix multiplication compares with the sequential result within a tolerance of $10^{-6}$; `is_sorted()` is unused. |
-| Matrix storage | The matrices are row-major one-dimensional arrays with `IDX(i, j) = i * N + j`, so increasing the column index by 1 moves 8 bytes and increasing the row index by 1 moves `8N` bytes. |
-| OpenMP functions | The basic version splits the i loop by rows, and the optimized version uses the same directive with the i-k-j order to read B and C with stride 1, without `collapse(2)`. |
-
----
-
-<br>
-
-## Self-Check Questions
-
-1. **Lifetime of left_arg:** State what would go wrong with `left_arg` if `merge_sort_parallel()` returned before calling `pthread_join`.
-
-   <details>
-   <summary>Answer</summary>
-
-   `left_arg` is a local variable on the function's stack, so once the function returns, other calls can reuse that memory. If the new thread had not yet read fields such as `sa->left`, it would sort the wrong range. Moreover, without the join there would be no guarantee that the left half was sorted at the time of the merge.
-
-   </details>
-
-2. **Sharing temp:** Explain why there are no conflicts even though all threads use the same `temp` array.
-
-   <details>
-   <summary>Answer</summary>
-
-   `merge()` writes and reads only positions `[left, right]` of `temp`, and the ranges of concurrently running threads do not overlap. By the time a range is merged, the threads that handled its subranges have already been joined and finished, so no position is written concurrently.
-
-   </details>
-
-3. **Address from IDX:** With `N = 1024`, state how many bytes `C[IDX(2, 3)]` is from the start of the array `C`.
-
-   <details>
-   <summary>Answer</summary>
-
-   `IDX(2, 3) = 2 * 1024 + 3 = 2051`, and a double is 8 bytes, so it is $2051 \times 8 = 16408$ bytes away.
-
-   </details>

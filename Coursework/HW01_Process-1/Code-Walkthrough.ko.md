@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Code-Walkthrough.md) | [한국어](Code-Walkthrough.ko.md)
 
-> **최종 수정일:** 2026-11-18
+> **최종 수정일:** 2026-12-17
 
 > **학습 목표:**
 > 1. `pingpong.c`와 `minishell.c`의 함수 구성을 설명하고, 시작 코드에서 주어진 부분과 작성한 부분을 구분할 수 있다
@@ -32,8 +32,6 @@
 - [4. 실행 추적](#4-실행-추적)
   - [4.1 pingpong의 파이프 fd](#41-pingpong의-파이프-fd)
   - [4.2 minishell의 파이프와 출력 리디렉션](#42-minishell의-파이프와-출력-리디렉션)
-- [요약](#요약)
-- [점검 문제](#점검-문제)
 
 ---
 
@@ -592,62 +590,3 @@ int main(void)
 6. 부모는 fd 3과 4를 닫는다. 쓰기 끝을 가진 프로세스가 자식1뿐이므로, `echo`가 끝나면 `cat`의 `read()`가 EOF를 받고 `cat`도 끝난다. 부모는 두 자식을 회수하고 `cat`의 종료 코드 0을 반환한다.
 
 결과로 `/tmp/pipe_test.txt`에는 `hello` 한 줄이 들어간다. 이는 과제 안내문의 수동 테스트와 자동 테스트의 파이프와 출력 리디렉션 항목이 확인하는 동작이다.
-
----
-
-<br>
-
-## 요약
-
-| 개념 | 핵심 요약 |
-|:-----|:-----|
-| 파일 구성 | 두 파일은 시작 코드의 주석을 영어로 옮기고 TODO 자리만 채운 것이며, pingpong은 `main()`의 TODO 1\~9, minishell은 `execute_command()`와 `execute_pipe()`의 TODO 1\~7을 작성했다. |
-| get_time_us | `gettimeofday()`의 초와 마이크로초를 `long` 마이크로초 하나로 합친다. |
-| pingpong의 fd | `fork()` 전에 만든 파이프 fd 네 개 가운데 각 프로세스가 두 개씩 닫아, 파이프마다 쓰는 쪽과 읽는 쪽이 하나씩 남는다. |
-| 출력 순서 | 자식은 `exit(0)`에서, 부모는 `wait()` 뒤의 `return 0`에서 stdio 버퍼를 비우므로 리디렉션되어도 ping 행이 먼저 기록된다. |
-| parse_command | `strtok()`으로 공백과 탭에서 나눈 토큰 중 `<`, `>` 다음 토큰을 파일 이름으로, 나머지를 `NULL`로 끝나는 `argv`로 저장한다. |
-| execute_command | 자식에서 `open()`, `dup2()`, `close()`로 리디렉션을 설정한 뒤 `execvp()`하고, 실패하면 127로 끝나며, 부모는 `waitpid()`로 종료 코드를 얻는다. |
-| execute_pipe | 파이프 하나를 두 자식이 물려받아 각자 fd 1 또는 fd 0에 연결하고, 부모가 양쪽 끝을 닫아야 읽는 쪽이 EOF를 받는다. |
-| main | 프롬프트를 `fflush()`로 내보내고, EOF와 `exit`에서 끝나며, 첫 번째 `|`만 기준으로 줄을 나눈다. |
-
----
-
-<br>
-
-## 점검 문제
-
-1. **출력 순서:** 자동 테스트처럼 pingpong의 출력을 파일로 리디렉션하면 `printf()`의 출력이 버퍼에 쌓인다. 그런데도 `received ping` 행이 `received pong` 행보다 먼저 기록되는 이유를 쓰라.
-
-   <details>
-   <summary>정답</summary>
-
-   자식의 버퍼는 `exit(0)`이 호출될 때 비워진다. 부모의 버퍼는 `main()`이 `return 0`으로 끝날 때 비워지는데, 그 앞의 `wait(NULL)`은 자식이 종료한 뒤에야 반환한다. 따라서 자식이 버퍼를 비운 뒤에 부모가 버퍼를 비우므로, `received ping` 행이 먼저 기록된다. 두 프로세스는 `fork()`로 복사된 같은 열린 파일을 공유하므로 파일의 위치도 이어진다.
-
-   </details>
-
-2. **exit의 판정:** minishell에 `  exit  `과 `exit now`를 각각 입력하면 어떻게 되는지 쓰라.
-
-   <details>
-   <summary>정답</summary>
-
-   `  exit  `은 `trim()`이 앞뒤 공백을 지워 `exit`이 되므로 `strcmp()`가 일치하여 루프가 끝난다. `exit now`는 `exit`과 일치하지 않으므로 일반 명령어로 파싱되고, `execute_command()`의 자식에서 `execvp("exit", ...)`이 실패하여 `minishell: No such file or directory`를 출력하고 종료 코드 127로 끝난다. 셸은 계속 실행된다.
-
-   </details>
-
-3. **두 번째 파이프:** `ls | grep c | wc -l`을 입력하면 `cmd2`의 `argv`가 어떻게 되는지 쓰라.
-
-   <details>
-   <summary>정답</summary>
-
-   `strchr()`는 첫 번째 `|`만 찾으므로 오른쪽 부분은 ` grep c | wc -l`이다. `parse_command()`는 공백에서만 나누고 `|`를 특별히 다루지 않으므로 `argv = {"grep", "c", "|", "wc", "-l", NULL}`이 된다. 두 번째 `|`, `wc`, `-l`은 `grep`의 인자로 넘어간다.
-
-   </details>
-
-4. **fd 번호:** 4.2절의 추적에서 자식2가 출력 파일을 `open()`하면 몇 번 fd를 받는지와 그 이유를 쓰라.
-
-   <details>
-   <summary>정답</summary>
-
-   3번을 받는다. 자식2는 `open()` 전에 fd 4를 닫고, `dup2(3, 0)`으로 fd 0을 파이프의 읽기 끝으로 바꾼 뒤 fd 3을 닫는다. 이때 열려 있는 fd는 0, 1, 2뿐이고, `open()`은 비어 있는 가장 작은 번호를 돌려주므로 3이 된다.
-
-   </details>

@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Assignment-Explanation.md) | [한국어](Assignment-Explanation.ko.md)
 
-> **Last Updated:** 2026-11-17
+> **Last Updated:** 2026-12-17
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 4 (4.5-4.7)
 
@@ -40,8 +40,6 @@
   - [7.5 Relation to Java's ForkJoinPool](#75-relation-to-javas-forkjoinpool)
   - [7.6 Choosing Between Fork-Join and OpenMP](#76-choosing-between-fork-join-and-openmp)
 - [8. Key Takeaways](#8-key-takeaways)
-- [Summary](#summary)
-- [Self-Check Questions](#self-check-questions)
 
 ---
 
@@ -386,63 +384,3 @@ Report question 3 asks when to use the fork-join pattern and when OpenMP. Fork-j
 2. **Oversubscription is catastrophic.** The right thread count is roughly the number of physical cores, not a large number. In the depth sweep, 16384 threads ran more than 3 times slower than a single thread, because the per-thread creation and stack costs grow linearly while the payoff of parallelism saturates after about 8 threads.
 3. **Memory access patterns dominate operation counts on modern CPUs.** A single loop permutation (from i-j-k to i-k-j) produces a roughly 14-fold speedup without changing any arithmetic. Row-major stride-1 access in the innermost loop is the single most important matrix multiplication optimization before SIMD and blocking.
 4. **Choose the parallelism model by the shape of the problem.** Use OpenMP (one directive, automatic pooling) for regular `for` loops with independent iterations, and fork-join (explicit Pthreads or a work-stealing runtime) for recursive divide-and-conquer structures.
-
----
-
-<br>
-
-## Summary
-
-| Concept | Key Summary |
-|:-----|:-----|
-| Fork-join merge sort | At each level it forks only the left half into a new thread, sorts the right half in the current thread, then joins and merges, falling back to sequential sorting when the depth reaches `max_depth`. |
-| Thread count | At depth $d$ there are $2^d - 1$ new threads and at most $2^d$ concurrent threads; forking both halves would raise the new threads to $2^{d+1} - 2$. |
-| OpenMP matrix multiplication | The basic version puts `#pragma omp parallel for` on the outer i loop, and the optimized version reorders the loops to i-k-j to access B and C with stride 1. |
-| Results | Merge sort reaches 5.18× at depth 3 and a peak of about 6.2× at depth 6-8, and matrix multiplication reaches 7.14× with basic OpenMP and 96.64× with optimized OpenMP. |
-| Amdahl's Law | The 5.18× of merge sort gives $f \approx 0.078$, and the serial time comes mainly from the outermost single-threaded merge. |
-| Oversubscription | Far more threads than physical cores collapse performance through creation, join, stack, and scheduler costs, down to 0.28× at depth 14. |
-| Loop order | The orders form three groups by innermost index j, k, and i, and the roughly 14-fold gap between i-k-j and i-j-k explains the entire advantage of optimized OpenMP. |
-| Roofline and blocking | The 37 GFLOP/s of the optimized version is about a third of the 8-performance-core ceiling, and the next step is cache blocking sized to L1. |
-| Choice of model | OpenMP suits regular loops with independent iterations and fork-join suits recursive divide and conquer, while `ForkJoinPool` adds a thread pool and work stealing. |
-
----
-
-<br>
-
-## Self-Check Questions
-
-1. **Thread count:** With `max_depth = 4`, state how many new threads `merge_sort_parallel()` creates and how many threads run the sequential sort at depth 4.
-
-   <details>
-   <summary>Answer</summary>
-
-   Each call at depths 0-3 forks one thread, so there are $1 + 2 + 4 + 8 = 2^4 - 1 = 15$ new threads. There are $2^4 = 16$ calls at depth 4, and 16 threads, including the main thread, each run a sequential sort.
-
-   </details>
-
-2. **Amdahl's bound:** With a serial fraction of 7.8%, compute the upper bound on speedup with infinitely many threads.
-
-   <details>
-   <summary>Answer</summary>
-
-   $1/f = 1/0.078 \approx 12.8$, so about 13 times.
-
-   </details>
-
-3. **Stride:** When a 1024 × 1024 matrix of doubles is stored in row-major order, state how many bytes apart in memory two consecutive accesses to `B[k][j]` are in the innermost loop of the i-j-k order.
-
-   <details>
-   <summary>Answer</summary>
-
-   Each increment of k in the innermost loop skips one row of B, so the two accesses are $1024 \times 8 = 8192$ bytes apart. A 128-byte cache line is used for only one of its elements, and the other 15 doubles are not used by the next access.
-
-   </details>
-
-4. **Oversubscription:** State three causes of the parallel version becoming slower than the sequential version at depth 14.
-
-   <details>
-   <summary>Answer</summary>
-
-   The overhead of `pthread_create` and `pthread_join` for creating and joining 16384 threads, the memory pressure from the stack reserved for each thread, and scheduler contention among many threads competing for 12 physical cores. The work per leaf is small, about 600 elements, and cannot cover these costs.
-
-   </details>

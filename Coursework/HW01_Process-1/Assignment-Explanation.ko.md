@@ -2,7 +2,7 @@
 
 [레포지토리 안내](../../README.ko.md) | [English](Assignment-Explanation.md) | [한국어](Assignment-Explanation.ko.md)
 
-> **최종 수정일:** 2026-11-27
+> **최종 수정일:** 2026-12-17
 >
 > Operating System Concepts, Silberschatz, Galvin, and Gagne, Ch 3 (3.1-3.3); xv6: a simple, Unix-like teaching operating system, Cox, Kaashoek, and Morris, Ch 1
 
@@ -56,8 +56,6 @@
   - [7.2 fd 관리 규칙](#72-fd-관리-규칙)
   - [7.3 이 과제와 강의 내용의 연결](#73-이-과제와-강의-내용의-연결)
   - [7.4 시스템 콜별 핵심 포인트](#74-시스템-콜별-핵심-포인트)
-- [요약](#요약)
-- [점검 문제](#점검-문제)
 
 ---
 
@@ -894,64 +892,3 @@ Child 2(cmd2):   ✓      ✕     ← close fd[1], connect fd[0] to stdin then c
 - 셸의 `>`, `<`, `|`는 모두 dup2()로 표준 입력이나 표준 출력을 다른 fd에 연결해 구현한다(`|`는 pipe()로 만든 fd를 연결한다).
 
 > **핵심:** 위 5개 시스템 콜은 동작 원리와 함께 코드에서 호출하는 순서(fork 전에 pipe, fork 후에 dup2, exec 전에 리디렉션 설정 등)가 올바른 동작을 좌우한다.
-
----
-
-<br>
-
-## 요약
-
-| 개념 | 핵심 요약 |
-|:-----|:---------|
-| pingpong.c | `pipe()` 두 개(양방향), `fork()`, `read()`/`write()`, `wait()`를 조합하여 파이프로 프로세스 간 동기화와 RTT 측정을 한다. |
-| fd 관리 | 사용하지 않는 fd는 반드시 close()하고, dup2() 뒤에는 원래 fd를 닫으며, fork() 뒤에는 모든 프로세스에서 불필요한 fd를 정리한다. |
-| execute_command() | `fork()` + `exec()` + `wait()`는 셸의 기본 동작 원리이고, `open()` + `dup2()` + `close()`는 I/O 리디렉션을 구현한다. |
-| execute_pipe() | `pipe()` + `fork()×2` + `dup2()`로 셸 파이프라인을 만들며, 부모를 포함한 3개 프로세스 모두에서 불필요한 fd를 닫는다. |
-| execvp()의 선택 이유 | `v`(배열 인자)와 `p`(PATH 검색) 덕분에 struct command의 argv를 그대로 사용하면서 PATH를 자동으로 검색한다. |
-| 파이프 + 리디렉션 조합 | cmd1의 stdout이 파이프를 거쳐 cmd2의 stdin으로 연결되고, cmd2에는 출력 리디렉션을 추가로 설정할 수 있다. |
-| 시스템 콜 조합 패턴 | 주요 패턴은 fork+wait, fork+exec+wait, pipe+fork+read/write, pipe+fork×2+dup2+exec, open+dup2+close이다. |
-| 시스템 콜 동작의 핵심 | fork 반환 값 구분, exec 성공 시 미반환, wait 미호출 시 좀비, 파이프 단방향 원칙, dup2 동작 원리가 핵심이다. |
-| 강의 연계 | 2주차 이론의 프로세스 생성, 종료, 좀비, 문맥 교환(Ch 3.1\~3.3)과 2주차 실습의 pipe, dup2, fd 관리(실습 3\~4)를 적용한다. |
-| 자동 테스트 | 배포된 테스트 스크립트는 pingpong에서 10개, minishell에서 14개 항목을 검사하며, 풀이는 모든 항목을 통과한다. |
-
----
-
-<br>
-
-## 점검 문제
-
-1. **파이프 개수와 닫을 fd:** pingpong에서 파이프가 두 개 필요한 이유와, `fork()` 직후 자식 프로세스가 닫아야 하는 fd 두 개를 쓰라.
-
-   <details>
-   <summary>정답</summary>
-
-   파이프는 한쪽 끝으로 쓰고 다른 쪽 끝으로 읽는 단방향 채널이므로, 부모에서 자식으로 가는 `parent_to_child`와 자식에서 부모로 가는 `child_to_parent`가 각각 필요하다. 자식은 `parent_to_child[0]`에서 읽고 `child_to_parent[1]`에 쓰므로, 쓰지 않는 `parent_to_child[1]`과 읽지 않는 `child_to_parent[0]`을 닫는다.
-
-   </details>
-
-2. **부모가 쓰기 끝을 닫지 않으면:** `ls | wc -l`을 실행하는 `execute_pipe()`에서 부모가 `close(fd[1])`을 빠뜨리면 어떤 일이 일어나는지 설명하라.
-
-   <details>
-   <summary>정답</summary>
-
-   `wc`는 stdin에서 EOF를 받을 때까지 읽는데, 파이프의 쓰기 끝이 하나라도 열려 있으면 EOF가 전달되지 않는다. `ls`가 끝나 자식1의 쓰기 끝이 닫혀도 부모가 `fd[1]`을 계속 열어 두므로 `wc`의 `read()`는 영원히 블록된다. 부모는 `waitpid(pid2, &status, 0)`에서 `wc`의 종료를 기다리므로, 부모와 `wc`가 서로를 기다리는 상태가 되어 셸이 멈춘다.
-
-   </details>
-
-3. **존재하지 않는 명령어:** minishell에서 존재하지 않는 명령어 `foo`를 입력하면 자식 프로세스와 부모의 `execute_command()`가 각각 무엇을 하고, `execute_command()`가 어떤 값을 반환하는지 쓰라.
-
-   <details>
-   <summary>정답</summary>
-
-   자식에서 `execvp("foo", ...)`가 실패하여 반환하므로 다음 줄의 `perror("minishell")`이 `minishell: No such file or directory` 같은 오류 메시지를 출력하고, 자식은 `exit(127)`로 종료한다. 부모의 `execute_command()`는 `waitpid()`로 자식을 회수하며, 자식이 `exit()`로 정상 종료했으므로 `WIFEXITED(status)`가 참이 되어 `WEXITSTATUS(status)`인 127을 반환한다.
-
-   </details>
-
-4. **리디렉션 설정 순서:** `sort < data.txt`를 실행할 때 자식이 `open()`, `dup2()`, `close()`, `execvp()`를 이 순서로 호출해야 하는 이유를 설명하라.
-
-   <details>
-   <summary>정답</summary>
-
-   먼저 `open()`으로 `data.txt`를 열어야 복제할 fd가 생긴다. `dup2(fd, STDIN_FILENO)`는 fd 0이 그 파일을 가리키게 하며, 이 설정은 `exec()` 뒤에도 유지된다. 그다음 `close(fd)`로 원래 fd를 닫는데, fd 0이 이미 같은 파일을 가리키므로 원래 fd는 필요 없기 때문이다. `execvp()`는 성공하면 프로세스 이미지를 교체하고 반환하지 않으므로, 리디렉션은 반드시 `execvp()` 전에 끝내야 한다. 그러면 `sort`는 리디렉션을 인식하지 못한 채 평소처럼 stdin에서 읽지만 실제로는 `data.txt`의 내용을 읽는다.
-
-   </details>

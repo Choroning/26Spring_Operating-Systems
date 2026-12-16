@@ -2,7 +2,7 @@
 
 [Repository Guide](../../README.md) | [English](Code-Walkthrough.md) | [한국어](Code-Walkthrough.ko.md)
 
-> **Last Updated:** 2026-11-16
+> **Last Updated:** 2026-12-17
 
 > **Learning Objectives:**
 > 1. Explain which function of which file each hunk of the patch changes and which step of the handout it corresponds to
@@ -25,8 +25,6 @@
 - [5. System Call Registration and Handlers](#5-system-call-registration-and-handlers)
 - [6. Test Program and User-Side Files](#6-test-program-and-user-side-files)
 - [7. Tracing the Scheduler](#7-tracing-the-scheduler)
-- [Summary](#summary)
-- [Self-Check Questions](#self-check-questions)
 
 ---
 
@@ -459,51 +457,3 @@ Assume `NPROC = 64`, RUNNABLE processes A, B, and C with priorities 10, 1, and 1
 *Table 3. Scheduling trace of three processes with priorities 10, 1, and 10*
 
 In round 1, C is met first and becomes `best`, but B, met later, has strictly lower priority, so C's lock is released and B replaces it. As long as B is RUNNABLE, B keeps being selected. Once B sleeps and is no longer RUNNABLE, the remaining tied processes A and C are selected alternately, C, A, C, ..., by the rotation of the starting point. A has a smaller index than C, which has the same priority, but the rotation keeps it from starving.
-
----
-
-<br>
-
-## Summary
-
-| Concept | Key Summary |
-|:-----|:-----|
-| Patch structure | It consists of changes for Steps 1-7 of the handout, the test program, and two trace-output lines in `sleep()` unrelated to the assignment. |
-| Life of a priority | It becomes 10 in `allocproc()`, the parent's value in `kfork()`, and 0 in `freeproc()`, and every write happens under that process's lock. |
-| Scheduler changes | The linear loop that switched to the first RUNNABLE found is removed, replaced by one rotated pass that holds the best candidate's lock until dispatch. |
-| sched_last | It records the winning index as `best - proc` so that the next scan starts at the following slot, and being per-CPU it needs no lock. |
-| Helpers | They check the range first, search for the PID while holding each process's lock, and copy the value to return before releasing the lock. |
-| Scope of the tests | Tests 1 and 2 judge values, but Test 3 only sees whether the three children finish and does not judge the order. |
-
----
-
-<br>
-
-## Self-Check Questions
-
-1. **Removed lines:** The original scheduler kept looping even after running one RUNNABLE process. State how many processes the new scheduler dispatches per scan.
-
-   <details>
-   <summary>Answer</summary>
-
-   The original loop switched each time it met a RUNNABLE process while going around `proc[]`, so it could run several processes per pass. The new scheduler scans the whole pass, selects one candidate, and only then dispatches, so it dispatches at most one process per scan.
-
-   </details>
-
-2. **Number of locks:** State the maximum number of process locks this CPU holds at the same time during the scan of Section 3.2, and why.
-
-   <details>
-   <summary>Answer</summary>
-
-   At most two. The lock of `best` is held throughout the scan, and line 85 takes one more, the lock of the visited entry. That entry either becomes `best`, releasing the previous `best`'s lock (line 101), or is not a candidate and is released immediately (line 104), so one lock is always dropped before a third would be taken.
-
-   </details>
-
-3. **The local variable in kgetpriority:** Explain why `kgetpriority()` copies the value into `prio` first instead of writing `release(&p->lock); return p->priority;`.
-
-   <details>
-   <summary>Answer</summary>
-
-   Reading `p->priority` after releasing the lock could read a value that another CPU changed with `setpriority` in the meantime, or a 0 written by `freeproc()` after the process ended. Copying the value into a local variable while holding the lock returns the priority at the moment the PID was confirmed.
-
-   </details>
